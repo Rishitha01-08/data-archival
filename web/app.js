@@ -322,7 +322,7 @@ function renderAnalysis() {
   $("rec-empty").hidden = true;
   $("rec-content").hidden = false;
   $("export").disabled = false;
-  $("rec-context").textContent = `${result.window.start.slice(0, 10)} to ${result.window.end.slice(0, 10)} (end exclusive) · Price snapshot ${result.price_date}`;
+  $("rec-context").textContent = `${result.window.start.slice(0, 10)} to ${result.window.end.slice(0, 10)} (end exclusive) · AWS rates ${result.price_date}${result.online_price_sources?.length ? ` · ${result.online_price_sources.length} uploaded pricing profile(s)` : ""}`;
   $("stats").replaceChildren(...[
     ["Objects analyzed", rows.length],
     ["Recommended moves", rows.filter((row) => row.status === "transition").length],

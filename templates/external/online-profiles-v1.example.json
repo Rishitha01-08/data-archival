@@ -1,0 +1,33 @@
+{
+  "schema_version": "1",
+  "profiles": [
+    {
+      "provider": "example-online",
+      "region": "example-region",
+      "currency": "USD",
+      "billing_unit": "GiB",
+      "snapshot_date": "2026-12-11",
+      "source_url": "https://example.com/synthetic-prices",
+      "tiers": {
+        "HOT": {
+          "storage_per_unit_month": "0.03",
+          "read_per_request": "0.000001",
+          "retrieval_per_unit": "0",
+          "transition_per_object": "0",
+          "minimum_days": 0,
+          "minimum_billable_bytes": 0,
+          "transitions_to": ["COOL"]
+        },
+        "COOL": {
+          "storage_per_unit_month": "0.01",
+          "read_per_request": "0.000002",
+          "retrieval_per_unit": "0.01",
+          "transition_per_object": "0.00002",
+          "minimum_days": 30,
+          "minimum_billable_bytes": 0,
+          "transitions_to": []
+        }
+      }
+    }
+  ]
+}

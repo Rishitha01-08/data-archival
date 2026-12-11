@@ -100,6 +100,7 @@ def recommend_dataset(dataset, policies, adapters):
             size = item.get("size_bytes")
             if type(size) is not int or size < 0:
                 raise ValueError("size_bytes must be a nonnegative integer")
+            policy["verified_read_count"] = result["verified_read_count"]
             eligible, blocked = adapter.eligible(policy, size, end.date())
             if policy["on_hold"]:
                 eligible = []
@@ -160,16 +161,18 @@ def recommend_dataset(dataset, policies, adapters):
 
 def main():
     from aws_s3_adapter import AwsS3Adapter
+    from online_tier_adapter import load_online_adapters
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--policy", type=Path, required=True)
     parser.add_argument("--prices", type=Path)
+    parser.add_argument("--online-profiles", type=Path)
     parser.add_argument("--restore-workload", type=Path)
     parser.add_argument("--output", type=Path, default=Path("output/external/recommendations.json"))
     args = parser.parse_args()
     inputs = [
-        path.resolve() for path in (args.dataset, args.policy, args.prices, args.restore_workload)
+        path.resolve() for path in (args.dataset, args.policy, args.prices, args.restore_workload, args.online_profiles)
         if path is not None
     ]
     if args.output.resolve() in inputs:
@@ -185,10 +188,19 @@ def main():
         if args.restore_workload is not None:
             with args.restore_workload.open(newline="", encoding="utf-8-sig") as source:
                 workloads = load_object_rows(source, RESTORE_WORKLOAD_FIELDS, "restore workload")
+            validator = AwsS3Adapter(None, workloads)
+            for object_id in workloads:
+                validator.restore_workload(object_id)
             unmatched = workloads.keys() - {row["object_id"] for row in dataset["objects"]}
             if unmatched:
                 raise ValueError(f"restore workload references unknown object IDs: {', '.join(sorted(unmatched))}")
+        adapters = {"aws-s3": AwsS3Adapter(snapshot, workloads)}
+        online_profiles = None
+        if args.online_profiles:
+            online_profiles = json.loads(args.online_profiles.read_text(encoding="utf-8-sig"))
+            adapters.update(load_online_adapters(online_profiles, workloads))
         report = {
+            "online_profiles": online_profiles,
             "schema_version": "1",
             "analysis_window": dataset.get("analysis_window"),
             "restore_workloads": list(workloads.values()),
@@ -199,7 +211,7 @@ def main():
                     "missing_current_regional_offer_matches",
                 )
             } if snapshot is not None else None,
-            "recommendations": recommend_dataset(dataset, policies, {"aws-s3": AwsS3Adapter(snapshot, workloads)}),
+            "recommendations": recommend_dataset(dataset, policies, adapters),
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)
         write_json(args.output, report)

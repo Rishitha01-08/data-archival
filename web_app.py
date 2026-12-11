@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from aws_s3_adapter import AwsS3Adapter
 from import_external import import_dataset
+from online_tier_adapter import load_online_adapters
 from recommend_external import POLICY_FIELDS, RESTORE_WORKLOAD_FIELDS, load_object_rows, parse_policy, recommend_dataset
 
 
@@ -84,10 +85,26 @@ def analyze(payload):
         return 422, {"errors": issue_details(errors)}
 
     snapshot = json.loads(PRICE_PATH.read_text(encoding="utf-8"))
-    recommendations = recommend_dataset(dataset, policies, {"aws-s3": AwsS3Adapter(snapshot, workloads)})
+    adapters = {"aws-s3": AwsS3Adapter(snapshot, workloads)}
+    profile_text = payload.get("online-profiles.json")
+    profile_sources = []
+    if profile_text is not None:
+        try:
+            if not isinstance(profile_text, str):
+                raise ValueError("Upload a UTF-8 JSON file")
+            profile_document = json.loads(profile_text.removeprefix("\ufeff"))
+            adapters.update(load_online_adapters(profile_document, workloads))
+            profile_sources = [
+                {key: profile[key] for key in ("provider", "region", "snapshot_date", "source_url")}
+                for profile in profile_document["profiles"]
+            ]
+        except (ValueError, RecursionError) as error:
+            return 422, {"errors": issue_details([f"online-profiles.json: {error}"])}
+    recommendations = recommend_dataset(dataset, policies, adapters)
     return 200, {
         "window": dataset["analysis_window"], "validation": validation,
-        "price_date": snapshot["snapshot_date"], "recommendations": recommendations,
+        "price_date": snapshot["snapshot_date"], "online_price_sources": profile_sources,
+        "recommendations": recommendations,
     }
 
 

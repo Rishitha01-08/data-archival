@@ -36,7 +36,7 @@
           <button id="sample" type="button" class="secondary">Try sample <span aria-hidden="true">→</span></button>
         </div>
         <form id="upload" class="card upload-card">
-          <div class="section-head"><h2>Upload your dataset</h2><p>Use the version 1 CSV formats. Estimated costs use the AWS S3 US East (N. Virginia) price snapshot.</p></div>
+          <div class="section-head"><h2>Upload your dataset</h2><p>Use the version 1 CSV formats. AWS S3 US East (N. Virginia) rates are included. For other clouds, upload an online-tier pricing profile.</p></div>
           <div id="upload-sign-in" class="auth-note" hidden>Sign in to upload files and keep a private analysis history. <a href="#account">Sign in or create an account</a></div>
           <label id="analysis-name" class="analysis-name" hidden>Analysis name <span class="optional">Optional</span><input name="analysis_name" maxlength="100" placeholder="e.g. November archive review"></label>
           <p class="sample-files"><a href="https://github.com/Rishitha01-08/data-archival/tree/main/examples/external-recommendation">Download the four sample CSVs</a></p>
@@ -44,8 +44,9 @@
             <label class="file-tile">Object inventory <small>Object sizes and logging coverage</small><input type="file" name="inventory.csv" accept=".csv,text/csv" required></label>
             <label class="file-tile">Access events <small>Timestamped reads</small><input type="file" name="access-events.csv" accept=".csv,text/csv" required></label>
             <label class="file-tile">Storage policy <small>Storage class, holds, and retrieval limits</small><input type="file" name="storage-policy.csv" accept=".csv,text/csv" required></label>
-            <label class="file-tile">Restore workload <span class="optional">Optional</span><small>Required for archive cost estimates</small><input type="file" name="restore-workload.csv" accept=".csv,text/csv"></label>
+            <label class="file-tile">Restore workload <span class="optional">Optional</span><small>Restore or retrieved-byte assumptions</small><input type="file" name="restore-workload.csv" accept=".csv,text/csv"></label>
           </div>
+          <p class="sample-files"><label>Online-tier pricing profile <span class="optional">Optional</span><small>Source-linked JSON rates and tier rules for Google Cloud, Azure, IBM, or another provider.</small><input type="file" name="online-profiles.json" accept=".json,application/json"></label></p>
           <div class="window">
             <label>Window start <small>Inclusive, UTC</small><input type="text" name="window_start" placeholder="2026-11-01T00:00:00Z" required></label>
             <label>Window end <small>Exclusive, UTC</small><input type="text" name="window_end" placeholder="2026-12-01T00:00:00Z" required></label>
