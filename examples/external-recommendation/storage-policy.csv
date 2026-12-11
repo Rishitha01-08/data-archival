@@ -1,0 +1,5 @@
+schema_version,object_id,provider,region,current_storage_class,class_entry_date,on_hold,minimum_retention_days,maximum_retrieval_minutes
+1,archive,aws-s3,us-east-1,STANDARD,,false,180,720
+1,held,aws-s3,us-east-1,STANDARD,,true,180,720
+1,low-delay,aws-s3,us-east-1,STANDARD,,false,180,1
+1,unknown,aws-s3,us-east-1,STANDARD,,false,180,720

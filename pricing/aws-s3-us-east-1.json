@@ -1,0 +1,31 @@
+{
+  "kind": "aws_public_list_price_snapshot",
+  "snapshot_date": "2026-12-11",
+  "regional_offer_version": "20261210175531",
+  "missing_current_regional_offer_matches": [
+    "DEEP_ARCHIVE/storage_per_gb_month",
+    "DEEP_ARCHIVE/restore_per_request",
+    "DEEP_ARCHIVE/early_delete_per_gb_month"
+  ],
+  "currency": "USD",
+  "source_urls": [
+    "https://aws.amazon.com/s3/pricing/",
+    "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/us-east-1/index.csv",
+    "https://aws.amazon.com/blogs/storage/analyze-access-patterns-and-use-the-most-cost-effective-amazon-s3-storage-class/"
+  ],
+  "regions": {
+    "us-east-1": {
+      "STANDARD": {"storage_per_gb_month": "0.023", "get_per_request": "0.0000004"},
+      "GLACIER": {
+        "storage_per_gb_month": "0.0036", "get_per_request": "0.0000004",
+        "retrieval_per_gb": "0.01", "restore_per_request": "0.00005",
+        "transition_per_request": "0.00003", "early_delete_per_gb_month": "0.0036"
+      },
+      "DEEP_ARCHIVE": {
+        "storage_per_gb_month": "0.00099", "get_per_request": "0.0000004",
+        "retrieval_per_gb": "0.02", "restore_per_request": "0.00010",
+        "transition_per_request": "0.00005", "early_delete_per_gb_month": "0.00099"
+      }
+    }
+  }
+}

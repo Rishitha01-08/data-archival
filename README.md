@@ -78,3 +78,14 @@ The [version 1 CSV templates and coverage rules](docs/external-data-import.md) d
 ```
 
 On success, the command writes `output\external\dataset.json` and `output\external\validation-report.json`. The sample includes a verified zero-read object and objects with incomplete or unknown coverage.
+
+### Recommend storage classes
+
+Import the recommendation example, then join the normalized dataset to its [version 1 storage policy](docs/external-data-import.md#storage-policy-and-recommendations). Run these commands from the repository folder in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe .\import_external.py --inventory .\examples\external-recommendation\inventory.csv --events .\examples\external-recommendation\access-events.csv --window-start 2026-11-01T00:00:00Z --window-end 2026-12-01T00:00:00Z --output-dir .\output\external-demo
+if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe .\recommend_external.py --dataset .\output\external-demo\dataset.json --policy .\examples\external-recommendation\storage-policy.csv --restore-workload .\examples\external-recommendation\restore-workload.csv --prices .\pricing\aws-s3-us-east-1.json --output .\output\external-demo\recommendations.json }
+```
+
+The report is written to `output\external-demo\recommendations.json`. See the [us-east-1 rate audit and restore workload format](docs/aws-s3-benchmark-rates.md) for the benchmark inputs.

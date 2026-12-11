@@ -1,0 +1,13 @@
+{
+  "kind": "synthetic_test_fixture",
+  "snapshot_date": "2026-12-01",
+  "currency": "USD",
+  "source_urls": ["fixture:synthetic-aws-s3-prices"],
+  "regions": {
+    "us-east-1": {
+      "STANDARD": {"storage_per_gb_month": "0.02", "get_per_request": "0.000001"},
+      "GLACIER": {"storage_per_gb_month": "0.004", "get_per_request": "0.000002", "retrieval_per_gb": "0.01", "restore_per_request": "0.0001", "transition_per_request": "0.001", "early_delete_per_gb_month": "0.004"},
+      "DEEP_ARCHIVE": {"storage_per_gb_month": "0.001", "get_per_request": "0.000002", "retrieval_per_gb": "0.02", "restore_per_request": "0.0002", "transition_per_request": "0.002", "early_delete_per_gb_month": "0.001"}
+    }
+  }
+}

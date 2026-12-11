@@ -1,0 +1,5 @@
+schema_version,object_id,size_bytes,coverage_status,coverage_start,coverage_end
+1,archive,107374182400,complete,2026-11-01T00:00:00Z,2026-12-01T00:00:00Z
+1,held,107374182400,complete,2026-11-01T00:00:00Z,2026-12-01T00:00:00Z
+1,low-delay,107374182400,complete,2026-11-01T00:00:00Z,2026-12-01T00:00:00Z
+1,unknown,107374182400,unknown,,
