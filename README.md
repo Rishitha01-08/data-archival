@@ -89,3 +89,26 @@ if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe .\recommend_external.py --
 ```
 
 The report is written to `output\external-demo\recommendations.json`. See the [us-east-1 rate audit and restore workload format](docs/aws-s3-benchmark-rates.md) for the benchmark inputs.
+
+## Replay S3 archive policies
+
+Run the hand-checkable workload and the seeded workload from the repository folder in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe .\replay_s3.py --prices .\pricing\aws-s3-us-east-1.json --seed 42 --output-dir .\output\policy-replay
+```
+
+The command writes `summary.csv`, `events.json`, `workloads.json`, and `violations.csv` under `output\policy-replay`. The [replay protocol](docs/s3-policy-replay.md) defines the four methods, chronological ordering, terminal commitments, and audit counters.
+
+### Run the multi-seed S3 benchmark
+
+From the repository folder in PowerShell, run the [three predeclared scenarios](docs/s3-multiseed-benchmark.md) with seeds 42–46 and the checked-in regional price snapshot.
+
+```powershell
+.\.venv\Scripts\python.exe .\benchmark_s3_replay.py --output-dir .\output\policy-benchmark
+```
+
+- `output\policy-benchmark\per_run.csv` contains all 60 policy results and their matched cost differences.
+- `output\policy-benchmark\summary.csv` contains scenario and pooled medians, ranges, cheapest counts, and operational metrics.
+- `output\policy-benchmark\cost_aware_losses.csv` lists runs where cost-aware exceeded the cheapest policy.
+- `output\policy-benchmark\manifest.json` records the run settings, price snapshot, and workload fingerprints.
