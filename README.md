@@ -1,0 +1,29 @@
+# S3 archival recommendation prototype
+
+Run from the repository folder in PowerShell with Python 3.10 or later. The prototype uses the Python standard library and operates on local CSV files.
+
+```powershell
+python .\recommend.py --catalog .\catalog.csv --access-log .\access-log.csv --as-of 2026-12-01 --output .\output\recommendations.csv
+```
+
+The command creates `output\recommendations.csv` and prints its absolute path. The CSV includes each object's current and recommended tiers, the observed read count, retrieval limits and modeled delays, estimated monthly costs and savings in USD, and a recommendation reason.
+
+Run the tests with:
+
+```powershell
+python -m unittest -v
+```
+
+## Inputs and assumptions
+
+- `catalog.csv` contains one row per object. Use `true` or `false` for `on_hold` and a whole number of minutes for `max_retrieval_minutes`.
+- `access-log.csv` contains one row per full-object read with an ISO date. The 30-day window includes its start date and excludes `--as-of`. The demo counts November 1 through 30, 2026.
+- A hold keeps the current tier. For other objects, the prototype considers the current tier and colder tiers within the retrieval limit, then picks the lowest estimated cost. Ties favor the warmer tier. If the current tier already exceeds the delay limit, the report flags it for manual review.
+
+| Modeled S3 tier | Retrieval delay (minutes) | Storage (USD/GB-month) | Retrieval (USD/GB) |
+| --- | ---: | ---: | ---: |
+| Standard | 0 | 0.023 | 0 |
+| Glacier Flexible Retrieval | 300 | 0.0036 | 0.01 |
+| Glacier Deep Archive | 720 | 0.00099 | 0.02 |
+
+The table uses synthetic rates and delays for the demo. Monthly estimates add one month of storage and the cost of repeating the observed reads. They omit transition and request fees, minimum storage durations, restored copies, and data transfer. For example, storing the 100 GB backup in Flexible Retrieval costs $0.36 and retrieving it once costs $1.00, for a modeled total of $1.36 per month.

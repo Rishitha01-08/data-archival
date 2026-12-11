@@ -1,0 +1,6 @@
+object_id,size_gb,current_tier,on_hold,max_retrieval_minutes
+legal/records.tar,100,STANDARD,true,1440
+reports/recent.tar,25,STANDARD,false,1
+backups/monthly.tar,100,STANDARD,false,1440
+media/source.tar,80,STANDARD,false,300
+analytics/active.tar,100,STANDARD,false,1440
