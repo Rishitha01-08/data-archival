@@ -27,3 +27,15 @@ python -m unittest -v
 | Glacier Deep Archive | 720 | 0.00099 | 0.02 |
 
 The table uses synthetic rates and delays for the demo. Monthly estimates add one month of storage and the cost of repeating the observed reads. They omit transition and request fees, minimum storage durations, restored copies, and data transfer. For example, storing the 100 GB backup in Flexible Retrieval costs $0.36 and retrieving it once costs $1.00, for a modeled total of $1.36 per month.
+
+## Historical trace import
+
+Clone the authors' reference repository next to this checkout as `motta-reference`.
+See [the dataset audit](docs/data-audit.md) for the source revision and limitations.
+
+```powershell
+.\.venv\Scripts\python.exe .\import_motta.py --data-dir ..\motta-reference\data --output .\output\motta-weekly.csv
+.\.venv\Scripts\python.exe -m unittest -v
+```
+
+Omit `--output` to validate the source and print counts without writing a CSV.
