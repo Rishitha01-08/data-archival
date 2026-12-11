@@ -74,6 +74,17 @@ class PersistentSiteTests(TestCase):
         self.assertFalse(SavedAnalysis.objects.exists())
         self.assertEqual(self.public.get("/healthz").json(), {"status": "ok"})
 
+    def test_date_suggestion_requires_sign_in_and_does_not_save_analysis(self):
+        files = {"inventory.csv": payload()["inventory.csv"]}
+        route = "/api/suggest-window"
+        self.assertEqual(self.post(self.public, route, files).status_code, 401)
+        suggested = self.post(self.owner, route, files)
+        self.assertEqual(suggested.status_code, 200)
+        self.assertEqual(suggested.json()["suggestion"], {
+            "start_date": "2026-11-01", "last_date": "2026-11-30", "source": "shared_coverage",
+        })
+        self.assertFalse(SavedAnalysis.objects.exists())
+
     def test_signup_reports_password_rules_by_field(self):
         cases = [
             ("short", "short", "password2", "12"),

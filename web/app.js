@@ -22,6 +22,13 @@ let result;
 let selectedId;
 let benchmark;
 let loadingBenchmark = false;
+let dateSuggestion;
+let suggestionRequest;
+let manualDates = false;
+const oneDayMs = 86400000;
+const utcDateFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium", timeZone: "UTC",
+});
 let hosted = false;
 let username = null;
 let registering = false;
@@ -76,7 +83,7 @@ function setAccount(name) {
   $("guest-account").hidden = Boolean(username);
   $("user-name").textContent = username ?? "";
   $("upload-sign-in").hidden = Boolean(username);
-  $("upload").querySelector("button").disabled = !username;
+  $("upload").querySelector('button[type="submit"]').disabled = !username;
   $("analysis-name").hidden = !username;
 }
 
@@ -269,7 +276,7 @@ function showErrors(errors) {
 }
 
 async function runAnalysis(route, prepare) {
-  const buttons = [$("sample"), $("upload").querySelector("button")];
+  const buttons = [$("sample"), $("upload").querySelector('button[type="submit"]')];
   buttons.forEach((button) => { button.disabled = true; });
   $("validation").hidden = true;
   $("progress").textContent = "Running analysis…";
@@ -291,30 +298,121 @@ async function runAnalysis(route, prepare) {
   } finally {
     $("progress").textContent = "";
     buttons.forEach((button) => { button.disabled = false; });
-    if (hosted && !username) $("upload").querySelector("button").disabled = true;
+    if (hosted && !username) $("upload").querySelector('button[type="submit"]').disabled = true;
   }
 }
 
 $("sample").addEventListener("click", () => runAnalysis("/api/sample"));
-$("upload").addEventListener("submit", (event) => {
-  event.preventDefault();
-  runAnalysis("/api/analyze", async () => {
-    const payload = {};
-    let size = 0;
-    for (const [name, value] of new FormData(event.currentTarget)) {
-      if (typeof value === "string") payload[name] = value.trim();
-      else if (value.name) {
-        size += value.size;
-        if (size > 16 * 1024 * 1024) throw new Error("Combined CSV upload limit is 16 MiB.");
-        try {
-          payload[name] = new TextDecoder("utf-8", { fatal: true }).decode(await value.arrayBuffer());
-        } catch {
-          throw Object.assign(new Error("The file could not be read as UTF-8."), { file: name });
-        }
+
+async function readUpload(entries) {
+  const payload = {};
+  let size = 0;
+  for (const [name, value] of entries) {
+    if (typeof value === "string") payload[name] = value.trim();
+    else if (value.name) {
+      size += value.size;
+      if (size > 16 * 1024 * 1024) throw new Error("Combined CSV upload limit is 16 MiB.");
+      try {
+        payload[name] = new TextDecoder("utf-8", { fatal: true }).decode(await value.arrayBuffer());
+      } catch {
+        throw Object.assign(new Error("The file could not be read as UTF-8."), { file: name });
       }
     }
-    return payload;
+  }
+  return payload;
+}
+
+function describeDays(start, last) {
+  const firstDate = new Date(`${start}T00:00:00Z`);
+  const lastDate = new Date(`${last}T00:00:00Z`);
+  const days = (lastDate - firstDate) / oneDayMs + 1;
+  return `${utcDateFormat.format(firstDate)} through ${utcDateFormat.format(lastDate)} UTC · ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+function previewDates() {
+  const start = $("first-day").value;
+  const endInput = $("last-day");
+  const last = endInput.value;
+  endInput.min = start;
+  const reversed = start && last && last < start;
+  endInput.setCustomValidity(reversed ? "Last day must be on or after the first day." : "");
+  $("window-preview").textContent = reversed ? endInput.validationMessage
+    : start && last ? describeDays(start, last) : "Choose the first and last days to analyze. Both dates are included.";
+}
+
+function applySuggestedDates() {
+  if (!dateSuggestion) return;
+  $("first-day").value = dateSuggestion.start_date;
+  $("last-day").value = dateSuggestion.last_date;
+  manualDates = false;
+  previewDates();
+}
+
+async function suggestDates() {
+  suggestionRequest?.abort();
+  const request = new AbortController();
+  suggestionRequest = request;
+  dateSuggestion = undefined;
+  $("use-suggested-dates").hidden = true;
+  if (!manualDates) {
+    $("first-day").value = "";
+    $("last-day").value = "";
+    previewDates();
+  }
+  const entries = ["inventory.csv", "access-events.csv"].flatMap((name) => {
+    const file = $("upload").elements.namedItem(name).files[0];
+    return file ? [[name, file]] : [];
   });
+  if (!entries.length) {
+    $("window-suggestion").textContent = "Upload inventory or access events to get suggested dates.";
+    return;
+  }
+  $("window-suggestion").textContent = "Finding dates in your CSVs…";
+  try {
+    const payload = await readUpload(entries);
+    if (request.signal.aborted) return;
+    const { response, data } = await api("/api/suggest-window", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload), signal: request.signal,
+    });
+    if (request.signal.aborted) return;
+    if (!response.ok) throw new Error(data.message);
+    dateSuggestion = data.suggestion;
+    if (!dateSuggestion) {
+      $("window-suggestion").textContent = "No dates could be suggested from the selected CSVs. Choose a period manually.";
+      return;
+    }
+    if (!manualDates) applySuggestedDates();
+    const source = dateSuggestion.source === "shared_coverage"
+      ? "shared complete log coverage" : "the first and last logged reads";
+    const period = describeDays(dateSuggestion.start_date, dateSuggestion.last_date);
+    $("window-suggestion").textContent = `Suggested from ${source}: ${period}.`;
+    $("use-suggested-dates").hidden = false;
+  } catch {
+    if (!request.signal.aborted) $("window-suggestion").textContent = "Date suggestion unavailable. Choose a period manually.";
+  }
+}
+
+for (const name of ["inventory.csv", "access-events.csv"]) {
+  $("upload").elements.namedItem(name).addEventListener("change", suggestDates);
+}
+for (const id of ["first-day", "last-day"]) {
+  $(id).addEventListener("input", () => {
+    manualDates = true;
+    previewDates();
+  });
+}
+$("use-suggested-dates").addEventListener("click", applySuggestedDates);
+$("upload").addEventListener("reset", () => {
+  manualDates = false;
+  suggestionRequest?.abort();
+  queueMicrotask(suggestDates);
+});
+
+$("upload").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const entries = new FormData(event.currentTarget);
+  runAnalysis("/api/analyze", () => readUpload(entries));
 });
 
 function renderAnalysis() {
@@ -322,7 +420,11 @@ function renderAnalysis() {
   $("rec-empty").hidden = true;
   $("rec-content").hidden = false;
   $("export").disabled = false;
-  $("rec-context").textContent = `${result.window.start.slice(0, 10)} to ${result.window.end.slice(0, 10)} (end exclusive) · AWS rates ${result.price_date}${result.online_price_sources?.length ? ` · ${result.online_price_sources.length} uploaded pricing profile(s)` : ""}`;
+  const { start, end } = result.window;
+  const period = start.endsWith("T00:00:00Z") && end.endsWith("T00:00:00Z")
+    ? describeDays(start.slice(0, 10), new Date(Date.parse(end) - oneDayMs).toISOString().slice(0, 10))
+    : `${start} to ${end} (end exclusive)`;
+  $("rec-context").textContent = `${period} · AWS rates ${result.price_date}${result.online_price_sources?.length ? ` · ${result.online_price_sources.length} uploaded pricing profile(s)` : ""}`;
   $("stats").replaceChildren(...[
     ["Objects analyzed", rows.length],
     ["Recommended moves", rows.filter((row) => row.status === "transition").length],

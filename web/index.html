@@ -47,10 +47,16 @@
             <label class="file-tile">Restore workload <span class="optional">Optional</span><small>Restore or retrieved-byte assumptions</small><input type="file" name="restore-workload.csv" accept=".csv,text/csv"></label>
           </div>
           <p class="sample-files"><label>Online-tier pricing profile <span class="optional">Optional</span><small>Source-linked JSON rates and tier rules for Google Cloud, Azure, IBM, or another provider.</small><input type="file" name="online-profiles.json" accept=".json,application/json"></label></p>
-          <div class="window">
-            <label>Window start <small>Inclusive, UTC</small><input type="text" name="window_start" placeholder="2026-11-01T00:00:00Z" required></label>
-            <label>Window end <small>Exclusive, UTC</small><input type="text" name="window_end" placeholder="2026-12-01T00:00:00Z" required></label>
-          </div>
+          <fieldset class="window-picker">
+            <legend>Analysis period</legend>
+            <div class="window">
+              <label>First day (UTC)<input id="first-day" type="date" name="start_date" max="9999-12-30" aria-describedby="window-preview" required></label>
+              <label>Last day (UTC)<input id="last-day" type="date" name="last_date" max="9999-12-30" aria-describedby="window-preview" required></label>
+            </div>
+            <p id="window-preview" role="status">Choose the first and last days to analyze. Both dates are included.</p>
+            <p id="window-suggestion" role="status">Upload inventory or access events to get suggested dates.</p>
+            <button id="use-suggested-dates" class="text-button" type="button" hidden>Use suggested dates</button>
+          </fieldset>
           <div class="form-foot"><p>Use synthetic or anonymized data. Upload limit: 16 MiB per request, including CSV encoding.</p><button class="primary" type="submit">Run analysis <span aria-hidden="true">→</span></button></div>
         </form>
         <div id="validation" class="card errors" role="alert" tabindex="-1" hidden></div>

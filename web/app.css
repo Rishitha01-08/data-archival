@@ -57,7 +57,11 @@ small { display: block; font-weight: 400; color: var(--muted); margin: 4px 0 8px
 input, select { display: block; width: 100%; min-width: 0; margin-top: 5px; border: 1px solid #bfae96; border-radius: 7px; background: white; color: #29271f; padding: 8px; font-size: 14px; }
 input[type="file"] { padding: 5px; }
 input::file-selector-button { border: 0; border-radius: 4px; background: #eee0c8; padding: 5px 8px; margin-right: 7px; color: #454f35; cursor: pointer; }
-.window { padding-top: 19px; }
+.window-picker { min-width: 0; margin: 19px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; }
+.window-picker legend { padding: 0 5px; font-weight: 700; }
+#window-preview { margin-top: 10px; font-size: 14px; font-weight: 650; }
+#window-suggestion { margin-top: 4px; font-size: 13px; }
+.window-picker .text-button { padding: 6px 0 0; }
 .form-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); margin-top: 21px; padding-top: 16px; }
 .form-foot p, #progress { font-size: 13px; }
 #progress { margin-top: 12px; }

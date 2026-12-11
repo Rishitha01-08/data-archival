@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/account/logout", views.account, {"action": "logout"}),
     path("api/sample", views.sample),
     path("api/analyze", views.upload),
+    path("api/suggest-window", views.window_suggestion),
     path("api/history", views.history),
     path("api/history/<uuid:analysis_id>", views.saved_analysis),
     path("api/benchmark", views.benchmark),

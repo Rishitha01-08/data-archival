@@ -34,6 +34,8 @@ Use timestamps such as `2026-11-10T13:45:00Z` or `2026-11-10T15:45:00+02:00`, wi
 
 Supply an inclusive `window_start` and exclusive `window_end` with each upload. The CLI accepts them as `--window-start` and `--window-end`. The importer validates and deduplicates the full event input, then retains reads in the analysis window. The normalized JSON contains the inventory and retained events linked by `object_id`.
 
+On the website, select the first and last calendar days in UTC. The preview includes both days. Suggested dates come from the shared full UTC days in complete inventory coverage records. If there are no shared full days, the website uses the dates of the earliest and latest valid read timestamps. This fallback does not establish log coverage. Objects whose logs do not span the chosen period still have unknown coverage.
+
 - `observed_read_count` counts unique submitted reads in the window for every object.
 - `verified_read_count` contains that count when declared complete coverage spans the full window. A value of `0` represents verified zero reads under that declaration.
 - `verified_read_count` is `null` if coverage is unknown or covers only part of the window. An observed count of zero in that case leaves the true count unknown. Version 1 can describe at most one continuous complete interval per object. Never span a gap with a complete interval.

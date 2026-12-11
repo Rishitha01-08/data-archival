@@ -14,7 +14,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from capstone.models import SavedAnalysis
-from web_app import ASSETS, BENCHMARK, FILES, MAX_BODY, SAMPLE, analyze
+from web_app import ASSETS, BENCHMARK, FILES, MAX_BODY, SAMPLE, analyze, suggest_window
 
 
 def response(value, status=200):
@@ -123,6 +123,17 @@ def sample(request):
     payload.update(window_start="2026-11-01T00:00:00Z", window_end="2026-12-01T00:00:00Z")
     status, result = analyze(payload)
     return response(result, status)
+
+
+@require_POST
+def window_suggestion(request):
+    if not request.user.is_authenticated:
+        return response({"message": "Sign in to upload your CSV files."}, 401)
+    try:
+        payload = json_body(request)
+    except (ValueError, UnicodeError) as error:
+        return response({"message": str(error)}, 400)
+    return response({"suggestion": suggest_window(payload)})
 
 
 @require_POST

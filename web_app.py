@@ -9,6 +9,7 @@ from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from analysis_window import dates_to_window, suggest_window
 from aws_s3_adapter import AwsS3Adapter
 from import_external import import_dataset
 from online_tier_adapter import load_online_adapters
@@ -49,7 +50,13 @@ def analyze(payload):
         else:
             streams[name] = StringIO(text.removeprefix("\ufeff"), newline="")
     start, end = payload.get("window_start"), payload.get("window_end")
-    if not isinstance(start, str) or not isinstance(end, str):
+    if "start_date" in payload or "last_date" in payload:
+        try:
+            start, end = dates_to_window(payload.get("start_date"), payload.get("last_date"))
+        except ValueError as error:
+            start = end = None
+            errors.append(f"analysis window: {error}")
+    elif not isinstance(start, str) or not isinstance(end, str):
         errors.append("analysis window: Supply both UTC timestamps.")
     dataset = validation = None
     if {"inventory", "access events"} <= streams.keys() and isinstance(start, str) and isinstance(end, str):
@@ -149,7 +156,7 @@ class AppHandler(BaseHTTPRequestHandler):
             payload = {filename: (SAMPLE / filename).read_text(encoding="utf-8-sig")
                        for filename in FILES.values()}
             payload.update(window_start="2026-11-01T00:00:00Z", window_end="2026-12-01T00:00:00Z")
-        elif route == "/api/analyze":
+        elif route in {"/api/analyze", "/api/suggest-window"}:
             if self.headers.get_content_type() != "application/json":
                 self.respond_json(415, {"message": "Send a JSON upload."})
                 return
@@ -167,7 +174,10 @@ class AppHandler(BaseHTTPRequestHandler):
         else:
             self.respond_json(404, {"message": "Not found."})
             return
-        self.respond_json(*analyze(payload))
+        if route == "/api/suggest-window":
+            self.respond_json(200, {"suggestion": suggest_window(payload)})
+        else:
+            self.respond_json(*analyze(payload))
 
 
 def main():
