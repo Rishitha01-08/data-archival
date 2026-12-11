@@ -1,0 +1,3 @@
+schema_version,event_id,object_id,accessed_at
+1,read-001,example/active,2026-11-10T13:45:00Z
+1,read-002,example/partial,2026-11-19T08:30:00+02:00

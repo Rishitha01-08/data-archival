@@ -1,0 +1,5 @@
+schema_version,object_id,size_bytes,coverage_status,coverage_start,coverage_end
+1,example/active,4096,complete,2026-11-01T00:00:00Z,2026-12-01T00:00:00Z
+1,example/idle,8192,complete,2026-11-01T00:00:00Z,2026-12-01T00:00:00Z
+1,example/untracked,16384,unknown,,
+1,example/partial,2048,complete,2026-11-15T00:00:00Z,2026-12-01T00:00:00Z

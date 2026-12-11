@@ -68,3 +68,13 @@ if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe .\forecast.py --input .\ou
 ```
 
 The final-test command fits the original training rows with fixed `C=10` for Pop1 and `C=0.01` for Pop2. It writes metrics, verified row counts, and run details to `output\forecast-final-test.json`.
+
+## Import a provider-independent external dataset
+
+The [version 1 CSV templates and coverage rules](docs/external-data-import.md) describe the object inventory and access-event formats. Run the sample import from the repository folder in PowerShell. The importer uses the Python standard library.
+
+```powershell
+.\.venv\Scripts\python.exe .\import_external.py --inventory .\templates\external\object-inventory-v1.csv --events .\templates\external\access-events-v1.csv --window-start 2026-11-01T00:00:00Z --window-end 2026-12-01T00:00:00Z --output-dir .\output\external
+```
+
+On success, the command writes `output\external\dataset.json` and `output\external\validation-report.json`. The sample includes a verified zero-read object and objects with incomplete or unknown coverage.
