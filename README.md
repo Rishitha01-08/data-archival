@@ -39,3 +39,32 @@ See [the dataset audit](docs/data-audit.md) for the source revision and limitati
 ```
 
 Omit `--output` to validate the source and print counts without writing a CSV.
+
+## Namespace forecast validation
+
+From the repository folder in PowerShell, use Python 3.12 to set up the environment. If `.venv` already uses Python 3.12, skip the first line.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\requirements-forecast.txt
+```
+
+After importing the historical trace as described above, run the test suite and validation experiment.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v
+.\.venv\Scripts\python.exe .\forecast.py --input .\output\motta-weekly.csv
+```
+
+The [experiment protocol](docs/experiment-protocol.md) defines the chronological splits and model selection rules. `output\forecast-validation.json` contains the validation positive rate, baseline metrics, and metrics for each logistic regression candidate, including the selected `C` for each population. `output\forecast-models.joblib` stores the two selected training-fitted pipelines, keyed by population, with their log transform, scaler, and classifier.
+
+## Frozen final-test forecast
+
+From the repository folder in PowerShell, use the same environment and imported trace. Run the tests before scoring the reserved rows.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v
+if ($LASTEXITCODE -eq 0) { .\.venv\Scripts\python.exe .\forecast.py --input .\output\motta-weekly.csv --final-test }
+```
+
+The final-test command fits the original training rows with fixed `C=10` for Pop1 and `C=0.01` for Pop2. It writes metrics, verified row counts, and run details to `output\forecast-final-test.json`.
