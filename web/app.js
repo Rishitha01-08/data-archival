@@ -25,6 +25,7 @@ let loadingBenchmark = false;
 let hosted = false;
 let username = null;
 let registering = false;
+let currentScreen;
 
 function node(tag, content, className) {
   const element = document.createElement(tag);
@@ -39,8 +40,17 @@ const totalFor = (row, tier) => row.estimates_usd?.[tier]?.total;
 function navigate() {
   const routes = hosted ? ["recommendations", "compare", "account", "history"] : ["recommendations", "compare"];
   const requested = location.hash.slice(1);
+  if (requested === "main") return;
   const route = routes.includes(requested) ? requested : "new";
   for (const screen of document.querySelectorAll(".screen")) screen.hidden = screen.id !== route;
+  if (route !== currentScreen) {
+    currentScreen = route;
+    document.getElementById(route).animate?.(
+      [{ opacity: 0.75, transform: "translateY(7px)" }, { opacity: 1, transform: "none" }],
+      { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180, easing: "ease-out" },
+    );
+    window.scrollTo(0, 0);
+  }
   for (const link of document.querySelectorAll("[data-route]")) {
     if (link.dataset.route === route) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -456,3 +466,19 @@ $("scenario").addEventListener("change", renderBenchmark);
 window.addEventListener("hashchange", navigate);
 navigate();
 initializeAccount();
+
+
+const sampleBanner = document.querySelector(".sample-banner");
+if (matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches) {
+  sampleBanner.addEventListener("pointermove", (event) => {
+    const bounds = sampleBanner.getBoundingClientRect();
+    sampleBanner.style.setProperty("--pointer-x", `${event.clientX - bounds.left}px`);
+    sampleBanner.style.setProperty("--pointer-y", `${event.clientY - bounds.top}px`);
+  }, { passive: true });
+}
+
+for (const input of document.querySelectorAll(".file-tile input")) {
+  input.addEventListener("change", () => {
+    input.closest(".file-tile").classList.toggle("has-file", input.files.length > 0);
+  });
+}

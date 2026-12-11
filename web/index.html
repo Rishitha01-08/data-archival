@@ -8,6 +8,7 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <a href="#main" class="skip-link">Skip to content</a>
   <div class="shell">
     <aside class="sidebar">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Archival Lab</div>
@@ -23,7 +24,7 @@
       </div>
       <div id="local-label" class="local"><span></span> Local workspace</div>
     </aside>
-    <main id="main">
+    <main id="main" tabindex="-1">
       <section id="new" class="screen" aria-labelledby="new-heading">
         <header class="page-head">
           <h1 id="new-heading">New analysis</h1>
@@ -34,9 +35,10 @@
           <button id="sample" type="button" class="secondary">Try sample <span aria-hidden="true">→</span></button>
         </div>
         <form id="upload" class="card upload-card">
-          <div class="section-head"><h2>Upload your dataset</h2><p>Use the version 1 CSV formats. The analysis uses the local S3 us-east-1 price snapshot.</p></div>
+          <div class="section-head"><h2>Upload your dataset</h2><p>Use the version 1 CSV formats. Estimated costs use the AWS S3 US East (N. Virginia) price snapshot.</p></div>
           <div id="upload-sign-in" class="auth-note" hidden>Sign in to upload files and keep a private analysis history. <a href="#account">Sign in or create an account</a></div>
           <label id="analysis-name" class="analysis-name" hidden>Analysis name <span class="optional">Optional</span><input name="analysis_name" maxlength="100" placeholder="e.g. November archive review"></label>
+          <p class="sample-files"><a href="https://github.com/Rishitha01-08/data-archival/tree/main/examples/external-recommendation">Download the four sample CSVs</a></p>
           <div class="file-grid">
             <label class="file-tile">Object inventory <small>Object sizes and logging coverage</small><input type="file" name="inventory.csv" accept=".csv,text/csv" required></label>
             <label class="file-tile">Access events <small>Timestamped reads</small><input type="file" name="access-events.csv" accept=".csv,text/csv" required></label>
@@ -47,7 +49,7 @@
             <label>Window start <small>Inclusive, UTC</small><input type="text" name="window_start" placeholder="2026-11-01T00:00:00Z" required></label>
             <label>Window end <small>Exclusive, UTC</small><input type="text" name="window_end" placeholder="2026-12-01T00:00:00Z" required></label>
           </div>
-          <div class="form-foot"><p>Files are processed on this computer.</p><button class="primary" type="submit">Run analysis <span aria-hidden="true">→</span></button></div>
+          <div class="form-foot"><p>Use synthetic or anonymized data for the public demo.</p><button class="primary" type="submit">Run analysis <span aria-hidden="true">→</span></button></div>
         </form>
         <div id="validation" class="card errors" role="alert" tabindex="-1" hidden></div>
         <p id="progress" role="status"></p>

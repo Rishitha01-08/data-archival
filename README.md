@@ -149,3 +149,8 @@ Connect the Git repository containing the deployment files in **Render Dashboard
 See [PythonAnywhere deployment](docs/pythonanywhere.md) for the free Django and
 SQLite setup. The public sample and synthetic comparison can be demonstrated
 without connecting an AWS account.
+
+## Faculty review
+
+See the [faculty demo walkthrough](docs/faculty-demo.md) for the public URL,
+example upload files, and explanation of the forecasting and cost results.
