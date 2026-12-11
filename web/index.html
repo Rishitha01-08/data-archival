@@ -19,7 +19,8 @@
         <a href="#history" data-route="history" id="history-link" hidden><span aria-hidden="true">◷</span> Saved analyses</a>
       </nav>
       <div id="account-nav" class="account-nav" hidden>
-        <a id="sign-in-link" href="#account">Sign in</a>
+        <div id="guest-account"><a id="sign-in-link" href="#account">Sign in</a>
+          <a id="sign-up-link" href="#signup">Sign up</a></div>
         <div id="signed-in" hidden><span id="user-name"></span><button type="button" id="sign-out">Sign out</button></div>
       </div>
       <div id="local-label" class="local"><span></span> Local workspace</div>
@@ -49,7 +50,7 @@
             <label>Window start <small>Inclusive, UTC</small><input type="text" name="window_start" placeholder="2026-11-01T00:00:00Z" required></label>
             <label>Window end <small>Exclusive, UTC</small><input type="text" name="window_end" placeholder="2026-12-01T00:00:00Z" required></label>
           </div>
-          <div class="form-foot"><p>Use synthetic or anonymized data for the public demo.</p><button class="primary" type="submit">Run analysis <span aria-hidden="true">→</span></button></div>
+          <div class="form-foot"><p>Use synthetic or anonymized data. Upload limit: 16 MiB per request, including CSV encoding.</p><button class="primary" type="submit">Run analysis <span aria-hidden="true">→</span></button></div>
         </form>
         <div id="validation" class="card errors" role="alert" tabindex="-1" hidden></div>
         <p id="progress" role="status"></p>
@@ -58,9 +59,18 @@
         <header class="page-head"><h1 id="account-heading">Your account</h1><p>Save analyses and reopen them from your private workspace.</p></header>
         <form id="account-form" class="card account-form">
           <h2 id="account-mode">Sign in</h2>
-          <label>Username<input name="username" required autocomplete="username" maxlength="150"></label>
-          <label>Password<input name="password" required type="password" autocomplete="current-password"></label>
-          <label id="repeat-password" hidden>Confirm password<input name="password2" type="password" autocomplete="new-password"></label>
+          <label>Username<input name="username" required autocomplete="username" maxlength="150" aria-describedby="username-error"></label>
+          <small class="field-error" id="username-error" hidden></small>
+          <label for="password">Password</label>
+          <div class="password-control"><input id="password" name="password" required type="password" autocomplete="current-password" aria-describedby="password-rules password-error">
+            <button id="show-password" class="secondary" type="button" aria-controls="password">Show</button></div>
+          <ul id="password-rules" class="password-rules" hidden>
+            <li id="password-length">Use 12–128 characters.</li>
+            <li id="password-numeric">Use at least one character other than a number.</li>
+            <li>Choose a password that is uncommon and different from your username. Spaces and punctuation are allowed.</li>
+          </ul><small class="field-error" id="password-error" hidden></small>
+          <label id="repeat-password" hidden>Confirm password<input name="password2" type="password" autocomplete="new-password" maxlength="128" aria-describedby="confirm-error"></label>
+          <small class="field-error" id="confirm-error" hidden></small>
           <p id="account-error" role="alert"></p>
           <button id="account-submit" class="primary" type="submit">Sign in</button>
           <button id="account-toggle" class="text-button" type="button">Create an account</button>

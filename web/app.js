@@ -38,17 +38,16 @@ const asMoney = (value) => value == null ? "—" : money.format(Number(value));
 const totalFor = (row, tier) => row.estimates_usd?.[tier]?.total;
 
 function navigate() {
-  const routes = hosted ? ["recommendations", "compare", "account", "history"] : ["recommendations", "compare"];
+  const routes = hosted ? ["recommendations", "compare", "account", "signup", "history"] : ["recommendations", "compare"];
   const requested = location.hash.slice(1);
   if (requested === "main") return;
   const route = routes.includes(requested) ? requested : "new";
-  for (const screen of document.querySelectorAll(".screen")) screen.hidden = screen.id !== route;
+  for (const screen of document.querySelectorAll(".screen")) screen.hidden = screen.id !== (route === "signup" ? "account" : route);
+  if ((route === "signup" || route === "account") && registering !== (route === "signup")) {
+    setAccountMode(route === "signup");
+  }
   if (route !== currentScreen) {
     currentScreen = route;
-    document.getElementById(route).animate?.(
-      [{ opacity: 0.75, transform: "translateY(7px)" }, { opacity: 1, transform: "none" }],
-      { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180, easing: "ease-out" },
-    );
     window.scrollTo(0, 0);
   }
   for (const link of document.querySelectorAll("[data-route]")) {
@@ -74,7 +73,7 @@ function setAccount(name) {
   $("local-label").hidden = true;
   $("history-link").hidden = !username;
   $("signed-in").hidden = !username;
-  $("sign-in-link").hidden = Boolean(username);
+  $("guest-account").hidden = Boolean(username);
   $("user-name").textContent = username ?? "";
   $("upload-sign-in").hidden = Boolean(username);
   $("upload").querySelector("button").disabled = !username;
@@ -94,8 +93,8 @@ async function initializeAccount() {
   }
 }
 
-$("account-toggle").addEventListener("click", () => {
-  registering = !registering;
+function setAccountMode(createAccount) {
+  registering = createAccount;
   const title = registering ? "Create an account" : "Sign in";
   $("account-mode").textContent = title;
   $("account-submit").textContent = title;
@@ -103,7 +102,43 @@ $("account-toggle").addEventListener("click", () => {
   $("repeat-password").hidden = !registering;
   $("repeat-password").querySelector("input").required = registering;
   $("account-form").elements.password.autocomplete = registering ? "new-password" : "current-password";
+  $("password-rules").hidden = !registering;
+  const field = $("password");
+  if (registering) field.maxLength = 128;
+  else field.removeAttribute("maxlength");
+  clearAccountErrors();
+  updatePasswordRules();
+}
+
+const accountFields = {
+  username: ["username", "username-error"],
+  password1: ["password", "password-error"],
+  password2: ["password2", "confirm-error"],
+};
+
+function clearAccountErrors() {
   $("account-error").textContent = "";
+  for (const [field, message] of Object.values(accountFields)) {
+    $("account-form").elements[field].removeAttribute("aria-invalid");
+    $(message).hidden = true;
+  }
+}
+
+function updatePasswordRules() {
+  const password = $("password").value;
+  $("password-length").classList.toggle("met", [...password].length >= 12);
+  $("password-numeric").classList.toggle("met", /[^\p{N}]/u.test(password));
+}
+
+$("account-toggle").addEventListener("click", () => {
+  location.hash = registering ? "account" : "signup";
+});
+$("password").addEventListener("input", updatePasswordRules);
+$("show-password").addEventListener("click", (event) => {
+  const field = $("password");
+  const reveal = field.type === "password";
+  field.type = reveal ? "text" : "password";
+  event.currentTarget.textContent = reveal ? "Hide" : "Show";
 });
 
 $("account-form").addEventListener("submit", async (event) => {
@@ -111,12 +146,26 @@ $("account-form").addEventListener("submit", async (event) => {
   const fields = Object.fromEntries(new FormData(event.currentTarget));
   const payload = registering ? { ...fields, password1: fields.password } : fields;
   $("account-submit").disabled = true;
-  $("account-error").textContent = "";
+  clearAccountErrors();
   try {
     const { response, data } = await api(registering ? "/api/account/register" : "/api/account/login", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
-    if (!response.ok) throw new Error(data.message);
+    if (!response.ok) {
+      let firstInvalid;
+      for (const [field, messages] of Object.entries(data.errors ?? {})) {
+        const config = accountFields[field];
+        if (!config) continue;
+        const [inputName, messageId] = config;
+        const input = $("account-form").elements[inputName];
+        input.setAttribute("aria-invalid", "true");
+        $(messageId).textContent = messages.join(" ");
+        $(messageId).hidden = false;
+        firstInvalid ??= input;
+      }
+      firstInvalid?.focus();
+      throw new Error(data.errors?.__all__?.join(" ") || data.message);
+    }
     setAccount(data.username);
     $("account-form").reset();
     location.hash = "history";
@@ -226,9 +275,13 @@ async function runAnalysis(route, prepare) {
   $("progress").textContent = "Running analysis…";
   try {
     const payload = await prepare?.();
+    const body = payload ? JSON.stringify(payload) : undefined;
+    if (body && new TextEncoder().encode(body).byteLength > 16 * 1024 * 1024) {
+      throw new Error("This upload exceeds 16 MiB after encoding. Use a smaller date window or set of objects.");
+    }
     const { response, data } = await api(route, {
       method: "POST", headers: payload ? { "Content-Type": "application/json" } : {},
-      body: payload ? JSON.stringify(payload) : undefined,
+      body,
     });
     if (data.errors) showErrors(data.errors);
     else if (!response.ok) showErrors([{ file: "Analysis", message: data.message }]);
@@ -467,15 +520,6 @@ window.addEventListener("hashchange", navigate);
 navigate();
 initializeAccount();
 
-
-const sampleBanner = document.querySelector(".sample-banner");
-if (matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches) {
-  sampleBanner.addEventListener("pointermove", (event) => {
-    const bounds = sampleBanner.getBoundingClientRect();
-    sampleBanner.style.setProperty("--pointer-x", `${event.clientX - bounds.left}px`);
-    sampleBanner.style.setProperty("--pointer-y", `${event.clientY - bounds.top}px`);
-  }, { passive: true });
-}
 
 for (const input of document.querySelectorAll(".file-tile input")) {
   input.addEventListener("change", () => {

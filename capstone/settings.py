@@ -86,7 +86,8 @@ else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": output / "archival.sqlite3"}}
 
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": f"django.contrib.auth.password_validation.{validator}"}
+    {"NAME": f"django.contrib.auth.password_validation.{validator}",
+     **({"OPTIONS": {"min_length": 12}} if validator == "MinimumLengthValidator" else {})}
     for validator in (
         "UserAttributeSimilarityValidator", "MinimumLengthValidator",
         "CommonPasswordValidator", "NumericPasswordValidator",

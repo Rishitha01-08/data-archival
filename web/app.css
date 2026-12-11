@@ -136,19 +136,21 @@ h1, h2, .brand { font-family: Georgia, "Times New Roman", serif; letter-spacing:
 h1 { font-weight: 600; }
 main { max-width: 1330px; }
 .card, .sample-banner { box-shadow: 0 2px 0 #2f30250d; }
-.sample-banner { --pointer-x: 50%; --pointer-y: 50%; }
 .sample-files { margin: -5px 0 14px; font-size: 14px; }
 .sample-files a { color: var(--green); text-underline-offset: 3px; }
 .file-tile.has-file { border-color: var(--green); background: #f0eddb; }
 .form-foot { flex-wrap: wrap; }
 .skip-link { position: fixed; z-index: 3; left: 16px; top: 12px; padding: 10px 14px; background: var(--white); transform: translateY(-150%); }
 .skip-link:focus { transform: none; }
-@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .sample-banner:hover {
-    background-image: radial-gradient(220px circle at var(--pointer-x) var(--pointer-y), #fff5df, transparent);
-  }
-  .primary, .secondary, nav a, .file-tile { transition: background-color 140ms, border-color 140ms, box-shadow 140ms; }
-}
 @media (max-width: 390px) {
   .stats, .toolbar { grid-template-columns: 1fr; }
 }
+
+#guest-account { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.password-control .secondary { margin-top: 5px; min-width: 68px; }
+.password-rules { margin: 10px 0; padding-left: 20px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.password-rules .met { color: var(--green); font-weight: 700; }
+.password-rules .met::marker { content: "✓ "; }
+.field-error { color: #902e25; font-weight: 650; }
+[aria-invalid="true"] { border-color: #902e25; }

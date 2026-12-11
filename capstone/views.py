@@ -94,17 +94,24 @@ def account(request, action):
         return response({"message": str(error)}, 400)
     handle = payload.get("username", "")
     if not isinstance(handle, str) or not 0 < len(handle.strip()) <= 150:
-        return response({"message": "Enter a username of 1–150 characters."}, 400)
+        message = "Enter a username of 1–150 characters."
+        return response({"message": message, "errors": {"username": [message]}}, 400)
     if action == "register":
         if rate_limited("register", request.META.get("REMOTE_ADDR", ""), 10, 300):
             return response({"message": "Too many registration attempts. Try again in a few minutes."}, 429)
+        for field in ("password1", "password2"):
+            value = payload.get(field)
+            if not isinstance(value, str) or len(value) > 128:
+                message = "Enter a password of at most 128 characters."
+                return response({"message": message, "errors": {field: [message]}}, 400)
         form = UserCreationForm(data=payload)
     else:
         if rate_limited("login", handle.strip().casefold(), 12, 300):
             return response({"message": "Too many sign-in attempts. Try again in a few minutes."}, 429)
         form = AuthenticationForm(request, data=payload)
     if not form.is_valid():
-        return response({"message": " ".join(message for messages in form.errors.values() for message in messages)}, 400)
+        errors = {field: list(messages) for field, messages in form.errors.items()}
+        return response({"message": "Check the highlighted fields.", "errors": errors}, 400)
     user = form.save() if action == "register" else form.get_user()
     login(request, user)
     return response({"username": user.get_username()})

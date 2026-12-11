@@ -73,3 +73,19 @@ class PersistentSiteTests(TestCase):
         self.assertEqual((error["file"], error["row"]), ("access-events.csv", 2))
         self.assertFalse(SavedAnalysis.objects.exists())
         self.assertEqual(self.public.get("/healthz").json(), {"status": "ok"})
+
+    def test_signup_reports_password_rules_by_field(self):
+        cases = [
+            ("short", "short", "password2", "12"),
+            ("12345678901234", "12345678901234", "password2", "numeric"),
+            ("Drift-lantern-stone-846", "Different-passphrase-927", "password2", "match"),
+            ("x" * 129, "x" * 129, "password1", "128"),
+        ]
+        for password, confirmation, field, expected in cases:
+            with self.subTest(expected=expected):
+                rejected = self.post(self.public, "/api/account/register", {
+                    "username": "demoreader", "password1": password, "password2": confirmation,
+                })
+                self.assertEqual(rejected.status_code, 400)
+                self.assertIn(expected, " ".join(rejected.json()["errors"][field]))
+        self.assertFalse(get_user_model().objects.filter(username="demoreader").exists())
