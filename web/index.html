@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archival Lab</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Archival Lab</div>
+      <nav aria-label="Workspace">
+        <a href="#new" data-route="new"><span aria-hidden="true">＋</span> New analysis</a>
+        <a href="#recommendations" data-route="recommendations"><span aria-hidden="true">▤</span> Recommendations</a>
+        <a href="#compare" data-route="compare"><span aria-hidden="true">▥</span> Compare policies</a>
+        <a href="#history" data-route="history" id="history-link" hidden><span aria-hidden="true">◷</span> Saved analyses</a>
+      </nav>
+      <div id="account-nav" class="account-nav" hidden>
+        <a id="sign-in-link" href="#account">Sign in</a>
+        <div id="signed-in" hidden><span id="user-name"></span><button type="button" id="sign-out">Sign out</button></div>
+      </div>
+      <div id="local-label" class="local"><span></span> Local workspace</div>
+    </aside>
+    <main id="main">
+      <section id="new" class="screen" aria-labelledby="new-heading">
+        <header class="page-head">
+          <h1 id="new-heading">New analysis</h1>
+          <p>Evaluate storage costs and archive eligibility for your object inventory.</p>
+        </header>
+        <div class="sample-banner">
+          <div><h2>Explore the bundled sample</h2><p>Four objects illustrate a move, a hold, a retrieval limit, and unknown log coverage.</p></div>
+          <button id="sample" type="button" class="secondary">Try sample <span aria-hidden="true">→</span></button>
+        </div>
+        <form id="upload" class="card upload-card">
+          <div class="section-head"><h2>Upload your dataset</h2><p>Use the version 1 CSV formats. The analysis uses the local S3 us-east-1 price snapshot.</p></div>
+          <div id="upload-sign-in" class="auth-note" hidden>Sign in to upload files and keep a private analysis history. <a href="#account">Sign in or create an account</a></div>
+          <label id="analysis-name" class="analysis-name" hidden>Analysis name <span class="optional">Optional</span><input name="analysis_name" maxlength="100" placeholder="e.g. November archive review"></label>
+          <div class="file-grid">
+            <label class="file-tile">Object inventory <small>Object sizes and logging coverage</small><input type="file" name="inventory.csv" accept=".csv,text/csv" required></label>
+            <label class="file-tile">Access events <small>Timestamped reads</small><input type="file" name="access-events.csv" accept=".csv,text/csv" required></label>
+            <label class="file-tile">Storage policy <small>Storage class, holds, and retrieval limits</small><input type="file" name="storage-policy.csv" accept=".csv,text/csv" required></label>
+            <label class="file-tile">Restore workload <span class="optional">Optional</span><small>Required for archive cost estimates</small><input type="file" name="restore-workload.csv" accept=".csv,text/csv"></label>
+          </div>
+          <div class="window">
+            <label>Window start <small>Inclusive, UTC</small><input type="text" name="window_start" placeholder="2026-11-01T00:00:00Z" required></label>
+            <label>Window end <small>Exclusive, UTC</small><input type="text" name="window_end" placeholder="2026-12-01T00:00:00Z" required></label>
+          </div>
+          <div class="form-foot"><p>Files are processed on this computer.</p><button class="primary" type="submit">Run analysis <span aria-hidden="true">→</span></button></div>
+        </form>
+        <div id="validation" class="card errors" role="alert" tabindex="-1" hidden></div>
+        <p id="progress" role="status"></p>
+      </section>
+      <section id="account" class="screen" aria-labelledby="account-heading" hidden>
+        <header class="page-head"><h1 id="account-heading">Your account</h1><p>Save analyses and reopen them from your private workspace.</p></header>
+        <form id="account-form" class="card account-form">
+          <h2 id="account-mode">Sign in</h2>
+          <label>Username<input name="username" required autocomplete="username" maxlength="150"></label>
+          <label>Password<input name="password" required type="password" autocomplete="current-password"></label>
+          <label id="repeat-password" hidden>Confirm password<input name="password2" type="password" autocomplete="new-password"></label>
+          <p id="account-error" role="alert"></p>
+          <button id="account-submit" class="primary" type="submit">Sign in</button>
+          <button id="account-toggle" class="text-button" type="button">Create an account</button>
+        </form>
+      </section>
+      <section id="history" class="screen" aria-labelledby="history-heading" hidden>
+        <header class="page-head page-head-action"><div><h1 id="history-heading">Saved analyses</h1><p>Reopen or delete reports from your CSV uploads.</p></div><a href="#new" class="primary">New analysis</a></header>
+        <div id="history-items" class="card history" role="status"></div>
+      </section>
+      <section id="recommendations" class="screen" aria-labelledby="rec-heading" hidden>
+        <header class="page-head page-head-action">
+          <div><h1 id="rec-heading">Recommendations</h1><p id="rec-context">Run an analysis to see object-level recommendations.</p></div>
+          <button type="button" id="export" class="secondary" disabled>Export CSV <span aria-hidden="true">↓</span></button>
+        </header>
+        <div id="rec-empty" class="card empty"><h2>No analysis yet</h2><p>Start with the bundled sample or upload your own CSVs.</p><a class="primary" href="#new">New analysis</a></div>
+        <div id="rec-content" hidden>
+          <div id="stats" class="stats"></div>
+          <div class="results-grid">
+            <div class="card results">
+              <div class="toolbar">
+                <label>Find an object<input id="search" type="search" placeholder="Search object ID"></label>
+                <label>Decision<select id="filter">
+                  <option value="">All decisions</option><option value="transition">Move</option><option value="keep">Keep</option>
+                  <option value="insufficient_data">Insufficient data</option><option value="insufficient_pricing">Insufficient pricing</option>
+                </select></label>
+              </div>
+              <div class="scroller"><table>
+                <thead><tr><th scope="col">Object</th><th scope="col">Decision</th><th scope="col">Recommended class</th><th scope="col" class="number">First month</th></tr></thead>
+                <tbody id="objects"></tbody>
+              </table></div>
+              <p id="row-count" class="row-count" role="status"></p>
+            </div>
+            <aside id="detail" class="card detail" aria-labelledby="detail-heading"></aside>
+          </div>
+        </div>
+      </section>
+      <section id="compare" class="screen" aria-labelledby="compare-heading" hidden>
+        <header class="page-head">
+          <div class="tag">Synthetic benchmark</div>
+          <h1 id="compare-heading">Compare policies</h1>
+          <p>Compare estimated savings and modeled restore wait across five fixed seeds.</p>
+        </header>
+        <div class="card comparison">
+          <div class="compare-head">
+            <div><h2>Cost and retrieval trade-offs</h2><p>Median per run. Savings are relative to Always Standard and include outstanding commitments.</p></div>
+            <label>Workload<select id="scenario">
+              <option value="cold_heavy">Cold-heavy</option><option value="bursty">Bursty</option><option value="mixed">Mixed</option>
+            </select></label>
+          </div>
+          <div id="benchmark" role="status"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

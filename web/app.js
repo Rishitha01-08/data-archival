@@ -1,0 +1,458 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const precise = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 8,
+});
+const integers = new Intl.NumberFormat("en-US");
+const labels = {
+  transition: "Move", keep: "Keep", insufficient_data: "Insufficient data",
+  insufficient_pricing: "Insufficient pricing",
+  STANDARD: "Standard", GLACIER: "Glacier Flexible Retrieval", DEEP_ARCHIVE: "Glacier Deep Archive",
+  always_standard: "Always Standard", fixed_age: "Fixed age",
+  fixed_inactivity: "Fixed inactivity", cost_aware: "Cost-aware",
+};
+const components = {
+  storage: "Storage", archive_metadata: "Archive metadata", get_requests: "GET requests",
+  restore_requests: "Restore requests", retrieval_bytes: "Retrieved bytes",
+  restored_copy_storage: "Restored copy", transition: "Transition", total: "Total",
+};
+let result;
+let selectedId;
+let benchmark;
+let loadingBenchmark = false;
+let hosted = false;
+let username = null;
+let registering = false;
+
+function node(tag, content, className) {
+  const element = document.createElement(tag);
+  if (content !== undefined) element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+const nameOf = (value) => labels[value] ?? value ?? "—";
+const asMoney = (value) => value == null ? "—" : money.format(Number(value));
+const totalFor = (row, tier) => row.estimates_usd?.[tier]?.total;
+
+function navigate() {
+  const routes = hosted ? ["recommendations", "compare", "account", "history"] : ["recommendations", "compare"];
+  const requested = location.hash.slice(1);
+  const route = routes.includes(requested) ? requested : "new";
+  for (const screen of document.querySelectorAll(".screen")) screen.hidden = screen.id !== route;
+  for (const link of document.querySelectorAll("[data-route]")) {
+    if (link.dataset.route === route) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (route === "compare") loadBenchmark();
+  if (route === "history") loadHistory();
+}
+
+async function api(route, options = {}) {
+  const token = document.cookie.split("; ").find((part) => part.startsWith("csrftoken="))?.slice(10);
+  const headers = new Headers(options.headers);
+  if (token) headers.set("X-CSRFToken", decodeURIComponent(token));
+  const response = await fetch(route, { ...options, headers });
+  const data = await response.json();
+  return { response, data };
+}
+
+function setAccount(name) {
+  username = name;
+  $("account-nav").hidden = false;
+  $("local-label").hidden = true;
+  $("history-link").hidden = !username;
+  $("signed-in").hidden = !username;
+  $("sign-in-link").hidden = Boolean(username);
+  $("user-name").textContent = username ?? "";
+  $("upload-sign-in").hidden = Boolean(username);
+  $("upload").querySelector("button").disabled = !username;
+  $("analysis-name").hidden = !username;
+}
+
+async function initializeAccount() {
+  try {
+    const { response, data } = await api("/api/session");
+    if (response.ok) {
+      hosted = true;
+      setAccount(data.username);
+      navigate();
+    }
+  } catch {
+    // The Python preview still supports in-memory analyses.
+  }
+}
+
+$("account-toggle").addEventListener("click", () => {
+  registering = !registering;
+  const title = registering ? "Create an account" : "Sign in";
+  $("account-mode").textContent = title;
+  $("account-submit").textContent = title;
+  $("account-toggle").textContent = registering ? "Already registered? Sign in" : "Create an account";
+  $("repeat-password").hidden = !registering;
+  $("repeat-password").querySelector("input").required = registering;
+  $("account-form").elements.password.autocomplete = registering ? "new-password" : "current-password";
+  $("account-error").textContent = "";
+});
+
+$("account-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(event.currentTarget));
+  const payload = registering ? { ...fields, password1: fields.password } : fields;
+  $("account-submit").disabled = true;
+  $("account-error").textContent = "";
+  try {
+    const { response, data } = await api(registering ? "/api/account/register" : "/api/account/login", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(data.message);
+    setAccount(data.username);
+    $("account-form").reset();
+    location.hash = "history";
+  } catch (error) {
+    $("account-error").textContent = error.message;
+  } finally {
+    $("account-submit").disabled = false;
+  }
+});
+
+$("sign-out").addEventListener("click", async () => {
+  try {
+    const { response } = await api("/api/account/logout", { method: "POST" });
+    if (!response.ok) throw new Error("Unable to sign out.");
+    setAccount(null);
+    result = undefined;
+    $("objects").replaceChildren();
+    $("detail").replaceChildren();
+    $("history-items").replaceChildren();
+    $("rec-context").textContent = "Run an analysis to see object-level recommendations.";
+    $("rec-empty").hidden = false;
+    $("rec-content").hidden = true;
+    $("export").disabled = true;
+    $("upload").reset();
+    location.hash = "new";
+  } catch (error) {
+    window.alert(error.message);
+  }
+});
+
+async function loadHistory() {
+  const panel = $("history-items");
+  panel.textContent = "Loading analyses…";
+  try {
+    const { response, data } = await api("/api/history");
+    if (!response.ok) throw new Error(data.message);
+    panel.replaceChildren();
+    if (!data.analyses.length) {
+      panel.append(node("h2", "No saved analyses yet"),
+        node("p", "Upload your inventory, access events, and policy to save an analysis."));
+      return;
+    }
+    for (const analysis of data.analyses) {
+      const entry = node("div", undefined, "history-entry");
+      const description = node("div");
+      const title = node("button", analysis.name, "object-button");
+      title.type = "button";
+      const created = node("time", new Date(analysis.created_at).toLocaleString());
+      created.dateTime = analysis.created_at;
+      description.append(title, created);
+      const remove = node("button", "Delete", "secondary");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Delete ${analysis.name}`);
+      title.addEventListener("click", async () => {
+        try {
+          const { response: reply, data: saved } = await api(`/api/history/${analysis.id}`);
+          if (!reply.ok) throw new Error(saved.message);
+          showAnalysis(saved);
+        } catch (error) {
+          window.alert(error.message);
+        }
+      });
+      remove.addEventListener("click", async () => {
+        if (!window.confirm(`Delete “${analysis.name}” from your saved analyses?`)) return;
+        try {
+          const { response: reply, data: deleted } = await api(`/api/history/${analysis.id}`, { method: "DELETE" });
+          if (!reply.ok) throw new Error(deleted.message);
+          await loadHistory();
+        } catch (error) {
+          window.alert(error.message);
+        }
+      });
+      entry.append(description, remove);
+      panel.append(entry);
+    }
+  } catch (error) {
+    panel.textContent = error.message;
+  }
+}
+
+function showAnalysis(data) {
+  result = data;
+  selectedId = null;
+  $("search").value = "";
+  $("filter").value = "";
+  renderAnalysis();
+  location.hash = "recommendations";
+}
+
+function showErrors(errors) {
+  const list = node("ul");
+  for (const { file, row, message } of errors) {
+    const location = row == null ? file : `${file} · row ${row}`;
+    const entry = node("li");
+    entry.append(node("strong", location), document.createTextNode(` — ${message}`));
+    list.append(entry);
+  }
+  $("validation").replaceChildren(node("h2", "Check your inputs"), list);
+  $("validation").hidden = false;
+  $("validation").focus();
+}
+
+async function runAnalysis(route, prepare) {
+  const buttons = [$("sample"), $("upload").querySelector("button")];
+  buttons.forEach((button) => { button.disabled = true; });
+  $("validation").hidden = true;
+  $("progress").textContent = "Running analysis…";
+  try {
+    const payload = await prepare?.();
+    const { response, data } = await api(route, {
+      method: "POST", headers: payload ? { "Content-Type": "application/json" } : {},
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+    if (data.errors) showErrors(data.errors);
+    else if (!response.ok) showErrors([{ file: "Analysis", message: data.message }]);
+    else showAnalysis(data);
+  } catch (error) {
+    showErrors([{ file: error.file ?? "Analysis", message: error.message }]);
+  } finally {
+    $("progress").textContent = "";
+    buttons.forEach((button) => { button.disabled = false; });
+    if (hosted && !username) $("upload").querySelector("button").disabled = true;
+  }
+}
+
+$("sample").addEventListener("click", () => runAnalysis("/api/sample"));
+$("upload").addEventListener("submit", (event) => {
+  event.preventDefault();
+  runAnalysis("/api/analyze", async () => {
+    const payload = {};
+    let size = 0;
+    for (const [name, value] of new FormData(event.currentTarget)) {
+      if (typeof value === "string") payload[name] = value.trim();
+      else if (value.name) {
+        size += value.size;
+        if (size > 16 * 1024 * 1024) throw new Error("Combined CSV upload limit is 16 MiB.");
+        try {
+          payload[name] = new TextDecoder("utf-8", { fatal: true }).decode(await value.arrayBuffer());
+        } catch {
+          throw Object.assign(new Error("The file could not be read as UTF-8."), { file: name });
+        }
+      }
+    }
+    return payload;
+  });
+});
+
+function renderAnalysis() {
+  const rows = result.recommendations;
+  $("rec-empty").hidden = true;
+  $("rec-content").hidden = false;
+  $("export").disabled = false;
+  $("rec-context").textContent = `${result.window.start.slice(0, 10)} to ${result.window.end.slice(0, 10)} (end exclusive) · Price snapshot ${result.price_date}`;
+  $("stats").replaceChildren(...[
+    ["Objects analyzed", rows.length],
+    ["Recommended moves", rows.filter((row) => row.status === "transition").length],
+    ["Need more data", rows.filter((row) => row.status.startsWith("insufficient")).length],
+  ].map(([label, value]) => {
+    const card = node("div", undefined, "card stat");
+    card.append(node("span", label), node("strong", integers.format(value)));
+    return card;
+  }));
+  renderTable();
+}
+
+function renderTable() {
+  if (!result) return;
+  const query = $("search").value.trim().toLowerCase();
+  const status = $("filter").value;
+  const rows = result.recommendations.filter((row) =>
+    row.object_id.toLowerCase().includes(query) && (!status || row.status === status));
+  const selected = rows.find((row) => row.object_id === selectedId) ?? rows[0];
+  selectedId = selected?.object_id;
+  const fragment = document.createDocumentFragment();
+  for (const row of rows) {
+    const tr = node("tr", undefined, row === selected ? "selected" : "");
+    const button = node("button", row.object_id, "object-button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(row === selected));
+    button.addEventListener("click", () => {
+      selectedId = row.object_id;
+      for (const previous of $("objects").querySelectorAll("[aria-pressed]")) {
+        const active = previous === button;
+        previous.setAttribute("aria-pressed", String(active));
+        previous.closest("tr").classList.toggle("selected", active);
+      }
+      renderDetail(row);
+    });
+    const idCell = node("td");
+    idCell.append(button);
+    const decision = node("td");
+    decision.append(node("span", nameOf(row.status), `status ${row.status}`));
+    tr.append(idCell, decision, node("td", nameOf(row.recommended_storage_class)),
+      node("td", asMoney(totalFor(row, row.recommended_storage_class)), "number"));
+    fragment.append(tr);
+  }
+  $("objects").replaceChildren(fragment);
+  $("row-count").textContent = `${rows.length} of ${result.recommendations.length} objects`;
+  renderDetail(selected);
+}
+
+function renderDetail(row) {
+  const detail = $("detail");
+  const heading = node("h2", row?.object_id ?? "No matching objects");
+  heading.id = "detail-heading";
+  detail.replaceChildren(heading);
+  if (!row) return;
+  detail.append(node("p", row.reason));
+  const fields = node("dl");
+  for (const [label, value] of [
+    ["Current class", nameOf(row.current_storage_class)],
+    ["Coverage", row.window_coverage === "complete" ? "Complete" : "Unknown"],
+    ["Verified reads", row.verified_read_count ?? "Unknown"],
+  ]) fields.append(node("dt", label), node("dd", value));
+  detail.append(fields);
+  const current = row.estimates_usd?.[row.current_storage_class];
+  const chosen = row.estimates_usd?.[row.recommended_storage_class];
+  detail.append(node("h3", "First-month cost breakdown"));
+  if (current && chosen) {
+    const table = node("table");
+    const head = node("tr");
+    head.append(node("th", "USD"), node("th", "Current", "number"), node("th", "Recommended", "number"));
+    const header = node("thead");
+    header.append(head);
+    const body = node("tbody");
+    for (const [key, label] of Object.entries(components)) {
+      const tr = node("tr");
+      tr.append(node("th", label), node("td", precise.format(Number(current[key])), "number"),
+        node("td", precise.format(Number(chosen[key])), "number"));
+      body.append(tr);
+    }
+    table.append(header, body);
+    detail.append(table);
+  } else detail.append(node("p", "A verified cost comparison is unavailable."));
+  const reasons = [...(row.blocked_transitions ?? [])];
+  for (const [tier, pricing] of Object.entries(row.candidate_pricing ?? {})) {
+    if (pricing.status === "pricing_unverified") {
+      reasons.push(`${nameOf(tier)} pricing unverified: ${pricing.missing_rates.map((issue) => issue.rate.split("/").at(-1).replaceAll("_", " ")).join(", ")}.`);
+    }
+  }
+  detail.append(node("h3", "Blocked or excluded classes"));
+  if (reasons.length) {
+    const entries = node("ul");
+    reasons.forEach((reason) => entries.append(node("li", reason)));
+    detail.append(entries);
+  } else detail.append(node("p", "No additional class restrictions reported."));
+}
+
+function csvCell(input) {
+  const text = String(input ?? "");
+  const safe = /^[\s\uFEFF]*[=+\-@]/.test(text) ? "'" + text : text;
+  return "\"" + safe.replaceAll("\"", "\"\"") + "\"";
+}
+
+$("export").addEventListener("click", () => {
+  if (!result) return;
+  const rows = [["object_id", "status", "current_class", "recommended_class", "coverage",
+    "verified_reads", "current_first_month_usd", "recommended_first_month_usd", "reason",
+    "blocked_transitions", "unverified_rates"]];
+  for (const row of result.recommendations) {
+    rows.push([row.object_id, row.status, row.current_storage_class, row.recommended_storage_class,
+      row.window_coverage, row.verified_read_count, totalFor(row, row.current_storage_class),
+      totalFor(row, row.recommended_storage_class), row.reason,
+      (row.blocked_transitions ?? []).join(" | "),
+      Object.values(row.candidate_pricing ?? {}).flatMap((tier) => tier.missing_rates ?? [])
+        .map((item) => item.rate).join(" | ")]);
+  }
+  const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n"],
+    { type: "text/csv;charset=utf-8" }));
+  const link = node("a");
+  link.href = url;
+  link.download = "archival-recommendations.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+async function loadBenchmark() {
+  if (benchmark) return renderBenchmark();
+  if (loadingBenchmark) return;
+  loadingBenchmark = true;
+  $("benchmark").textContent = "Loading benchmark…";
+  try {
+    const response = await fetch("/api/benchmark");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message);
+    benchmark = data.rows;
+    renderBenchmark();
+  } catch (error) {
+    $("benchmark").textContent = error.message;
+  } finally {
+    loadingBenchmark = false;
+  }
+}
+
+function renderBenchmark() {
+  if (!benchmark) return;
+  const rows = benchmark.filter((row) => row.scenario === $("scenario").value);
+  if (!rows.length) {
+    $("benchmark").textContent = "No benchmark results for this workload.";
+    return;
+  }
+  const savingsKey = "median_savings_vs_always_standard_usd";
+  const waitKey = "median_total_restore_wait_minutes";
+  const maxSavings = Math.max(1, ...rows.map((row) => Math.abs(Number(row[savingsKey]))));
+  const maxWait = Math.max(1, ...rows.map((row) => Number(row[waitKey])));
+  const table = node("table");
+  const header = node("thead");
+  const headers = node("tr");
+  for (const label of ["Policy", "Estimated savings", "Modeled restore wait", "Cheapest runs"]) {
+    const th = node("th", label);
+    th.scope = "col";
+    headers.append(th);
+  }
+  header.append(headers);
+  const body = node("tbody");
+  function bar(fraction, variant) {
+    const track = node("div", undefined, "chart-bar");
+    track.setAttribute("aria-hidden", "true");
+    const fill = node("span", undefined, variant);
+    fill.style.width = `${fraction * 100}%`;
+    track.append(fill);
+    return track;
+  }
+  for (const row of rows) {
+    const tr = node("tr");
+    const savings = Number(row[savingsKey]);
+    const wait = Number(row[waitKey]);
+    const policy = node("th", nameOf(row.method));
+    policy.scope = "row";
+    const cost = node("td");
+    cost.append(node("strong", money.format(savings)),
+      bar(Math.abs(savings) / maxSavings, savings < 0 ? "loss" : ""));
+    const delay = node("td");
+    delay.append(node("strong", `${integers.format(wait)} min`), bar(wait / maxWait, "wait"));
+    tr.append(policy, cost, delay, node("td", `${row.cheapest_runs} / ${row.runs} (ties included)`));
+    body.append(tr);
+  }
+  table.append(header, body);
+  const wrap = node("div", undefined, "scroller");
+  wrap.append(table);
+  $("benchmark").replaceChildren(wrap);
+}
+
+$("search").addEventListener("input", renderTable);
+$("filter").addEventListener("change", renderTable);
+$("scenario").addEventListener("change", renderBenchmark);
+window.addEventListener("hashchange", navigate);
+navigate();
+initializeAccount();

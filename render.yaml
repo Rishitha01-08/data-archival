@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: archival-lab
+    runtime: python
+    region: virginia
+    plan: 0.5c-512mb
+    autoDeployTrigger: off
+    buildCommand: pip install -r requirements-web.txt && python benchmark_s3_replay.py
+    preDeployCommand: python manage.py check --deploy && python manage.py migrate --noinput && python manage.py createcachetable
+    startCommand: gunicorn capstone.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 2
+    healthCheckPath: /healthz
+    envVars:
+      - key: ARCHIVAL_ENV
+        value: production
+      - key: ARCHIVAL_SECRET_SEED
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: archival-lab-db
+          property: connectionString
+
+databases:
+  - name: archival-lab-db
+    plan: 0.1c-256mb
+    region: virginia
+    diskSizeGB: 1
+    ipAllowList: []

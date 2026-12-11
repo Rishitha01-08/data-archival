@@ -20,16 +20,22 @@ RESTORE_WORKLOAD_FIELDS = (
 )
 
 
-def load_object_rows(source, fields, name):
+def load_object_rows(source, fields, name, *, errors=None, locations=None):
     policies = {}
-    errors = []
-    for location, row in read_rows(source, fields, name, errors):
-        object_id = require_id(row["object_id"], "object_id")
+    issues = [] if errors is None else errors
+    for location, row in read_rows(source, fields, name, issues):
+        try:
+            object_id = require_id(row["object_id"], "object_id")
+        except ValueError as error:
+            issues.append(f"{location}: {error}")
+            continue
         if object_id in policies:
-            errors.append(f"{location}: duplicate object_id {object_id!r}")
+            issues.append(f"{location}: duplicate object_id {object_id!r}")
         policies[object_id] = row
-    if errors:
-        raise ValueError("; ".join(errors))
+        if locations is not None:
+            locations[object_id] = location
+    if errors is None and issues:
+        raise ValueError("; ".join(issues))
     return policies
 
 
