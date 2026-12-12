@@ -16,7 +16,9 @@
         <a href="#new" data-route="new"><span aria-hidden="true">＋</span> New analysis</a>
         <a href="#recommendations" data-route="recommendations"><span aria-hidden="true">▤</span> Recommendations</a>
         <a href="#compare" data-route="compare"><span aria-hidden="true">▥</span> Compare policies</a>
+        <a href="#forecast" data-route="forecast"><span aria-hidden="true">◷</span> Forecast lab</a>
         <a href="#history" data-route="history" id="history-link" hidden><span aria-hidden="true">◷</span> Saved analyses</a>
+        <button class="secondary" id="pilot-queue" type="button" hidden>Archive review queue</button>
       </nav>
       <div id="account-nav" class="account-nav" hidden>
         <div id="guest-account"><a id="sign-in-link" href="#account">Sign in</a>
@@ -82,6 +84,32 @@
           <button id="account-submit" class="primary" type="submit">Sign in</button>
           <button id="account-toggle" class="text-button" type="button">Create an account</button>
         </form>
+      </section>
+      <section id="forecast" class="screen" aria-labelledby="forecast-heading" hidden>
+        <header class="page-head page-head-action">
+          <div><div class="tag">Synthetic replay · Review only</div><h1 id="forecast-heading">Forecast lab</h1>
+          <p>See how newly observed reads affect access forecasts and archive decisions.</p></div>
+          <button id="next-batch" class="primary" type="button" hidden>Ingest next day</button>
+        </header>
+        <p id="forecast-status" role="status"></p>
+        <div id="forecast-body" hidden>
+          <p id="forecast-window" class="forecast-window"></p>
+          <div class="stats" id="forecast-stats"></div>
+          <div class="forecast-grid">
+            <div class="card comparison">
+              <h2>Object review queue</h2>
+              <div class="scroller"><table>
+                <thead><tr><th scope="col">Object</th><th scope="col">Chance of a read</th><th scope="col">Next action</th></tr></thead>
+                <tbody id="forecast-rows"></tbody>
+              </table></div>
+            </div>
+            <aside class="card detail" id="forecast-detail" aria-label="Selected prediction"></aside>
+          </div>
+          <div class="forecast-evidence">
+            <section class="card comparison"><h2>Held-out model results</h2><p>Chronological synthetic test. Higher average precision and lower Brier score are better.</p><div id="forecast-metrics"></div></section>
+            <section class="card comparison"><h2>Recent batches</h2><p>Each step ingests one simulated UTC day.</p><div id="forecast-batches"></div></section>
+          </div>
+        </div>
       </section>
       <section id="history" class="screen" aria-labelledby="history-heading" hidden>
         <header class="page-head page-head-action"><div><h1 id="history-heading">Saved analyses</h1><p>Reopen or delete reports from your CSV uploads.</p></div><a href="#new" class="primary">New analysis</a></header>

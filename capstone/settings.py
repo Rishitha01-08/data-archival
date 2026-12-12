@@ -9,6 +9,8 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 ROOT = Path(__file__).resolve().parent.parent
+ARCHIVAL_PILOT_OWNER = os.environ.get("ARCHIVAL_PILOT_OWNER", "")
+ARCHIVAL_PILOT_TOKEN = os.environ.get("ARCHIVAL_PILOT_TOKEN", "")
 PRODUCTION = os.environ.get("ARCHIVAL_ENV") == "production"
 hosted_sqlite = os.environ.get("ARCHIVAL_SQLITE_PATH")
 SECRET_KEY = os.environ.get("SECRET_KEY", "")

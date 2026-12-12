@@ -62,6 +62,16 @@ input::file-selector-button { border: 0; border-radius: 4px; background: #eee0c8
 #window-preview { margin-top: 10px; font-size: 14px; font-weight: 650; }
 #window-suggestion { margin-top: 4px; font-size: 13px; }
 .window-picker .text-button { padding: 6px 0 0; }
+.forecast-window { margin: 10px 0 14px; font-size: 14px; }
+.forecast-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(250px, 1fr); gap: 14px; align-items: start; }
+.forecast-evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.forecast-evidence table, .forecast-grid table { margin-top: 12px; }
+.forecast-weeks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; text-align: center; }
+.forecast-week { background: #edf5ef; padding: 8px 4px; border-radius: 7px; }
+.forecast-week strong { display: block; }
+@media (max-width: 1000px) {
+  .forecast-grid, .forecast-evidence { grid-template-columns: 1fr; }
+}
 .form-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); margin-top: 21px; padding-top: 16px; }
 .form-foot p, #progress { font-size: 13px; }
 #progress { margin-top: 12px; }

@@ -1,0 +1,11 @@
+{
+  "Records": [
+    {
+      "eventSource": "s3.amazonaws.com",
+      "eventName": "GetObject",
+      "eventID": "synthetic-read-1",
+      "eventTime": "2026-11-10T12:00:00Z",
+      "requestParameters": {"bucketName": "capstone-example", "key": "archive"}
+    }
+  ]
+}

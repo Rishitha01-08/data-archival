@@ -33,6 +33,9 @@ let hosted = false;
 let username = null;
 let registering = false;
 let currentScreen;
+let forecastLab;
+let forecastObject;
+let forecastRequest;
 
 function node(tag, content, className) {
   const element = document.createElement(tag);
@@ -45,7 +48,7 @@ const asMoney = (value) => value == null ? "—" : money.format(Number(value));
 const totalFor = (row, tier) => row.estimates_usd?.[tier]?.total;
 
 function navigate() {
-  const routes = hosted ? ["recommendations", "compare", "account", "signup", "history"] : ["recommendations", "compare"];
+  const routes = ["recommendations", "compare", "forecast", ...(hosted ? ["account", "signup", "history"] : [])];
   const requested = location.hash.slice(1);
   if (requested === "main") return;
   const route = routes.includes(requested) ? requested : "new";
@@ -63,7 +66,147 @@ function navigate() {
   }
   if (route === "compare") loadBenchmark();
   if (route === "history") loadHistory();
+  if (route === "forecast") loadForecastLab();
 }
+
+const probability = (value) => value == null ? "Unknown" : new Intl.NumberFormat("en", {
+  style: "percent", maximumFractionDigits: 1,
+}).format(value);
+
+function evidenceTable(headers, rows) {
+  const wrapper = node("div", undefined, "scroller");
+  const table = node("table");
+  const header = node("thead");
+  const head = node("tr");
+  for (const name of headers) {
+    const cell = node("th", name);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  header.append(head);
+  const body = node("tbody");
+  for (const row of rows) {
+    const tr = node("tr");
+    for (const value of row) tr.append(node("td", value));
+    body.append(tr);
+  }
+  table.append(header, body);
+  wrapper.append(table);
+  return wrapper;
+}
+
+function showForecastDetail(row) {
+  const detail = $("forecast-detail");
+  const prediction = row.review.forecast;
+  detail.replaceChildren(node("h2", row.object_id), node("p", row.review.next_step));
+  const info = node("dl");
+  for (const [label, value] of [
+    ["Chance of any read", probability(prediction?.probability_of_any_read)],
+    ["Log coverage", row.window_coverage === "complete" ? "Verified window" : "Unknown"],
+    ["Proposed class", nameOf(row.recommended_storage_class)],
+    ["First-month savings", asMoney(row.review.first_month_savings_usd)],
+    ["Active days", prediction?.active_days ?? "Unknown"],
+  ]) info.append(node("dt", label), node("dd", value));
+  detail.append(info, node("p", row.reason));
+  const exclusions = [...(row.blocked_transitions ?? [])];
+  for (const [tier, pricing] of Object.entries(row.candidate_pricing ?? {})) {
+    if (pricing.status === "pricing_unverified") exclusions.push(`${nameOf(tier)}: regional pricing unverified.`);
+  }
+  if (exclusions.length) {
+    const list = node("ul");
+    for (const reason of exclusions) list.append(node("li", reason));
+    detail.append(list);
+  }
+  if (prediction) {
+    detail.append(node("h3", "Reads by observed week"));
+    const history = node("div", undefined, "forecast-weeks");
+    prediction.weekly_reads.forEach((count, index) => {
+      const week = node("div", undefined, "forecast-week");
+      week.append(node("span", `Week ${index + 1}`), node("strong", count));
+      history.append(week);
+    });
+    detail.append(history);
+  }
+}
+
+function renderForecastLab(report) {
+  $("forecast-body").hidden = false;
+  const end = new Date(report.window.end);
+  const format = (value) => utcDateFormat.format(new Date(value));
+  const lastDay = (value) => new Date(Date.parse(value) - oneDayMs);
+  $("forecast-window").textContent = `Observed ${format(report.window.start)}–${format(lastDay(report.window.end))} UTC · Predicts reads ${format(end)}–${format(lastDay(report.forecast_end))} UTC`;
+  const rows = report.recommendations;
+  $("forecast-stats").replaceChildren(...[
+    ["Objects in scope", rows.length],
+    ["Verified forecasts", rows.filter((row) => row.review.forecast).length],
+    ["Reads in latest batch", report.reads_last_batch],
+  ].map(([label, value]) => {
+    const card = node("div", undefined, "card stat");
+    card.append(node("span", label), node("strong", integers.format(value)));
+    return card;
+  }));
+  const selected = rows.find((row) => row.object_id === forecastObject) ?? rows[0];
+  $("forecast-rows").replaceChildren(...rows.map((row) => {
+    const tr = node("tr", undefined, row === selected ? "selected" : "");
+    const cell = node("td");
+    const button = node("button", row.object_id, "object-button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(row === selected));
+    button.addEventListener("click", () => {
+      forecastObject = row.object_id;
+      for (const control of $("forecast-rows").querySelectorAll("button")) {
+        control.setAttribute("aria-pressed", String(control === button));
+        control.closest("tr").classList.toggle("selected", control === button);
+      }
+      showForecastDetail(row);
+    });
+    cell.append(button);
+    tr.append(cell, node("td", probability(row.review.forecast?.probability_of_any_read)),
+      node("td", row.review.action));
+    return tr;
+  }));
+  showForecastDetail(selected);
+  const test = report.metrics.test;
+  $("forecast-metrics").replaceChildren(evidenceTable(["Model", "Avg. precision", "Brier"], [
+    ["Logistic regression", test.logistic.average_precision.toFixed(3), test.logistic.brier_score.toFixed(3)],
+    ["Historical frequency", test.frequency.average_precision.toFixed(3), test.frequency.brier_score.toFixed(3)],
+  ]), node("p", `${integers.format(test.rows)} held-out object forecasts`));
+  $("forecast-batches").replaceChildren(evidenceTable(["UTC date", "Reads", "Objects read"],
+    report.recent_batches.map((batch) => [batch.date, batch.reads, batch.objects])));
+  $("next-batch").hidden = !report.saved;
+  $("next-batch").disabled = !report.can_advance;
+  $("forecast-status").replaceChildren(...(report.saved
+    ? [document.createTextNode(report.can_advance ? "Replay progress is saved to your account." : "Replay complete.")]
+    : [document.createTextNode("Preview mode. "), Object.assign(node("a", "Sign in to replay and save batches"), { href: "#account" }), document.createTextNode(".")]));
+}
+
+async function loadForecastLab(advance = false) {
+  forecastRequest?.abort();
+  const controller = new AbortController();
+  forecastRequest = controller;
+  if (!advance) $("forecast-body").hidden = true;
+  $("next-batch").disabled = true;
+  $("forecast-status").textContent = advance ? "Ingesting the next day…" : "Loading the forecast lab…";
+  try {
+    const options = advance ? {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cutoff: forecastLab.cutoff }),
+    } : {};
+    const { response, data } = await api("/api/forecast-lab", { ...options, signal: controller.signal });
+    if (controller.signal.aborted) return;
+    if (response.status === 409) return loadForecastLab();
+    if (!response.ok) throw new Error(data.message);
+    forecastLab = data;
+    renderForecastLab(data);
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      $("forecast-status").textContent = error.message;
+      $("next-batch").disabled = !forecastLab?.can_advance;
+    }
+  }
+}
+
+$("next-batch").addEventListener("click", () => loadForecastLab(true));
 
 async function api(route, options = {}) {
   const token = document.cookie.split("; ").find((part) => part.startsWith("csrftoken="))?.slice(10);
@@ -84,6 +227,7 @@ function setAccount(name) {
   $("user-name").textContent = username ?? "";
   $("upload-sign-in").hidden = Boolean(username);
   $("upload").querySelector('button[type="submit"]').disabled = !username;
+  $("pilot-queue").hidden = true;
   $("analysis-name").hidden = !username;
 }
 
@@ -93,6 +237,7 @@ async function initializeAccount() {
     if (response.ok) {
       hosted = true;
       setAccount(data.username);
+      $("pilot-queue").hidden = !data.pilot_access;
       navigate();
     }
   } catch {
@@ -174,6 +319,8 @@ $("account-form").addEventListener("submit", async (event) => {
       throw new Error(data.errors?.__all__?.join(" ") || data.message);
     }
     setAccount(data.username);
+    const session = await api("/api/session");
+    $("pilot-queue").hidden = !session.data.pilot_access;
     $("account-form").reset();
     location.hash = "history";
   } catch (error) {
@@ -188,6 +335,11 @@ $("sign-out").addEventListener("click", async () => {
     const { response } = await api("/api/account/logout", { method: "POST" });
     if (!response.ok) throw new Error("Unable to sign out.");
     setAccount(null);
+    forecastRequest?.abort();
+    forecastLab = undefined;
+    forecastObject = undefined;
+    $("forecast-body").hidden = true;
+    $("next-batch").hidden = true;
     result = undefined;
     $("objects").replaceChildren();
     $("detail").replaceChildren();
@@ -261,6 +413,16 @@ function showAnalysis(data) {
   renderAnalysis();
   location.hash = "recommendations";
 }
+
+$("pilot-queue").addEventListener("click", async () => {
+  try {
+    const { response, data } = await api("/api/pilot/queue");
+    if (!response.ok) throw new Error(data.message);
+    showAnalysis(data);
+  } catch (error) {
+    window.alert(error.message);
+  }
+});
 
 function showErrors(errors) {
   const list = node("ul");
@@ -424,7 +586,8 @@ function renderAnalysis() {
   const period = start.endsWith("T00:00:00Z") && end.endsWith("T00:00:00Z")
     ? describeDays(start.slice(0, 10), new Date(Date.parse(end) - oneDayMs).toISOString().slice(0, 10))
     : `${start} to ${end} (end exclusive)`;
-  $("rec-context").textContent = `${period} · AWS rates ${result.price_date}${result.online_price_sources?.length ? ` · ${result.online_price_sources.length} uploaded pricing profile(s)` : ""}`;
+  const pilot = result.review_only ? `Review only · Queue generated ${result.generated_at.slice(0, 16).replace("T", " ")} UTC · ` : "";
+  $("rec-context").textContent = `${pilot}${period} · AWS rates ${result.price_date}${result.online_price_sources?.length ? ` · ${result.online_price_sources.length} uploaded pricing profile(s)` : ""}`;
   $("stats").replaceChildren(...[
     ["Objects analyzed", rows.length],
     ["Recommended moves", rows.filter((row) => row.status === "transition").length],
@@ -479,6 +642,15 @@ function renderDetail(row) {
   heading.id = "detail-heading";
   detail.replaceChildren(heading);
   if (!row) return;
+  if (row.review) {
+    detail.append(node("h3", row.review.action), node("p", row.review.next_step));
+    if (row.review.first_month_savings_usd !== null) {
+      detail.append(node("p", `Estimated first-month savings: ${asMoney(row.review.first_month_savings_usd)}`));
+    }
+    if (row.review.savings_after_one_extra_full_restore_usd != null) {
+      detail.append(node("p", `Savings after one extra restore: ${asMoney(row.review.savings_after_one_extra_full_restore_usd)}`));
+    }
+  }
   detail.append(node("p", row.reason));
   const fields = node("dl");
   for (const [label, value] of [

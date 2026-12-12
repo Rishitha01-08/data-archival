@@ -106,6 +106,14 @@ won all bursty runs. The generated CSVs and manifest are in
 [Multi-seed benchmark](docs/s3-multiseed-benchmark.md) |
 [AWS rate audit](docs/aws-s3-benchmark-rates.md)
 
+### Forecast lab
+
+The [guide review walkthrough](docs/forecast-lab-review.md) covers the model dashboard, saved incremental replay, evaluation, and the local fallback. Open [Forecast lab locally](http://127.0.0.1:8765/#forecast) after applying Django migrations and starting the server.
+
+### AWS operational pilot
+
+The [AWS pilot guide](docs/aws-operational-pilot.md) documents incremental CloudTrail ingestion, object-level forecasting, and the storage review queue, with a reproducible synthetic example.
+
 ### Tests and deployment
 
 ```powershell

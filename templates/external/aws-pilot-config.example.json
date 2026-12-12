@@ -1,0 +1,15 @@
+{
+  "region": "us-east-1",
+  "source_bucket": "company-pilot-bucket",
+  "source_prefix": "pilot-backups/",
+  "inventory_bucket": "company-inventory-bucket",
+  "inventory_manifest_prefix": "inventory/company-pilot-bucket/pilot-daily/",
+  "inventory_data_prefix": "inventory/company-pilot-bucket/pilot-daily/data/",
+  "trail_bucket": "company-trail-bucket",
+  "trail_prefix": "AWSLogs/123456789012/CloudTrail/us-east-1/",
+  "aws_profile": "archival-pilot",
+  "database": "output/company-aws-pilot.sqlite3",
+  "output": "output/company-aws-review-queue.json",
+  "policy": "output/company-storage-policy.csv",
+  "delivery_lookback_days": 35
+}

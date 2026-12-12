@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from analysis_window import dates_to_window, suggest_window
 from aws_s3_adapter import AwsS3Adapter
+from decision_queue import attach_actions
 from import_external import import_dataset
 from online_tier_adapter import load_online_adapters
 from recommend_external import POLICY_FIELDS, RESTORE_WORKLOAD_FIELDS, load_object_rows, parse_policy, recommend_dataset
@@ -111,7 +112,7 @@ def analyze(payload):
     return 200, {
         "window": dataset["analysis_window"], "validation": validation,
         "price_date": snapshot["snapshot_date"], "online_price_sources": profile_sources,
-        "recommendations": recommendations,
+        "recommendations": attach_actions(recommendations),
     }
 
 

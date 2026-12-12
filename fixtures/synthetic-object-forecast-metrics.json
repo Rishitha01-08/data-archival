@@ -1,0 +1,42 @@
+{
+  "kind": "synthetic_object_demo",
+  "target_periods_days": {
+    "train": [
+      28,
+      70
+    ],
+    "validation": [
+      70,
+      105
+    ],
+    "test": [
+      105,
+      150
+    ]
+  },
+  "selected_C": 10,
+  "validation": {
+    "rows": 1350,
+    "positive_rate": 0.8207407407407408,
+    "frequency": {
+      "average_precision": 0.9423167826539446,
+      "brier_score": 0.2091373923972801
+    },
+    "logistic": {
+      "average_precision": 0.963829574895392,
+      "brier_score": 0.15223360838797156
+    }
+  },
+  "test": {
+    "rows": 2025,
+    "positive_rate": 0.6355555555555555,
+    "frequency": {
+      "average_precision": 0.8844841939325987,
+      "brier_score": 0.1927863754460841
+    },
+    "logistic": {
+      "average_precision": 0.9089149351851684,
+      "brier_score": 0.18059039843341526
+    }
+  }
+}

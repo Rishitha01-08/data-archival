@@ -1,9 +1,9 @@
 import json
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
-from capstone.models import SavedAnalysis
+from capstone.models import ForecastBatch, SavedAnalysis
 from web_app import FILES, SAMPLE
 
 
@@ -16,6 +16,40 @@ def payload():
 
 
 class PersistentSiteTests(TestCase):
+    def test_forecast_preview_and_incremental_private_replay(self):
+        path = "/api/forecast-lab"
+        first = self.public.get(path).json()
+        self.assertEqual(first["mode"], "synthetic_replay")
+        self.assertEqual(first["cutoff"], 28)
+        self.assertEqual(self.post(self.public, path, {"cutoff": 28}).status_code, 401)
+        self.assertFalse(ForecastBatch.objects.exists())
+        next_day = self.post(self.owner, path, {"cutoff": 28})
+        self.assertEqual(next_day.status_code, 200)
+        self.assertEqual(next_day.json()["cutoff"], 29)
+        self.assertEqual(self.owner.get(path).json(), next_day.json())
+        self.assertEqual(self.other.get(path).json()["cutoff"], 28)
+        self.assertEqual(self.post(self.owner, path, {"cutoff": 28}).status_code, 409)
+        self.assertEqual(ForecastBatch.objects.count(), 29)
+        later = self.post(self.owner, path, {"cutoff": 29}).json()
+        rows = {row["object_id"]: row for row in later["recommendations"]}
+        before = {row["object_id"]: row for row in first["recommendations"]}
+        self.assertIsNone(rows["legacy/untracked"]["review"]["forecast"])
+        self.assertGreater(rows["exports/analytics"]["review"]["forecast"]["weekly_reads"][-1],
+                           before["exports/analytics"]["review"]["forecast"]["weekly_reads"][-1])
+
+    @override_settings(ARCHIVAL_PILOT_OWNER="owner", ARCHIVAL_PILOT_TOKEN="fixture-token-" * 4)
+    def test_queue_publication_and_owner_access(self):
+        report = {"review_only": True, "generated_at": "2026-12-01T12:00:00Z",
+                  "window": {"end": "2026-12-01T00:00:00Z"}, "recommendations": []}
+        route = "/api/pilot/publish"
+        self.assertEqual(self.public.post(route, report, content_type="application/json").status_code, 403)
+        posted = self.public.post(route, report, content_type="application/json",
+                                  HTTP_X_ARCHIVAL_PILOT_TOKEN="fixture-token-" * 4)
+        self.assertEqual(posted.status_code, 200)
+        self.assertEqual(self.public.get("/api/pilot/queue").status_code, 404)
+        self.assertEqual(self.other.get("/api/pilot/queue").status_code, 404)
+        self.assertEqual(self.owner.get("/api/pilot/queue").json(), report)
+
     def setUp(self):
         host = {"HTTP_HOST": "localhost"}
         self.public = Client(enforce_csrf_checks=True, **host)
